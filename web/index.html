@@ -107,11 +107,21 @@ body {
 .iconbtn { background: none; border: 1px solid #39473e; color: var(--bone); border-radius: 8px; padding: 4px 9px; font: 600 13px var(--ui); cursor: pointer; }
 #roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .pick {
-  display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; text-align: left;
+  display: grid; grid-template-columns: 56px 1fr; gap: 8px; align-items: center; text-align: left;
   background: var(--cell); border: 2px solid transparent; border-radius: 10px; padding: 8px 10px 8px 6px;
   color: var(--bone); cursor: pointer; min-width: 0;
 }
-.pick canvas { width: 64px; height: 48px; display: block; }
+.pick canvas { width: 56px; height: 72px; display: block; }
+#vs { justify-content: center; background: radial-gradient(90% 60% at 50% 45%, #3a2140 0%, var(--night) 70%); }
+.vsRow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 6px; }
+.vsSide { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.vsSide canvas { width: 100%; max-width: 170px; aspect-ratio: 150 / 210; }
+.vsSide b { font: 400 clamp(18px, 6vw, 26px)/1 var(--display); text-align: center; }
+.vsSide span { font: 700 13px var(--ui); letter-spacing: .16em; color: var(--mute); }
+.vsSide.you b { color: var(--leaf); }
+.vsSide.cpu b { color: var(--danger); }
+.vsMark { font: 400 clamp(40px, 13vw, 64px)/1 var(--display); color: var(--amber); text-shadow: 0 4px 0 #6b3d12; align-self: center; }
+.vsTag { text-align: center; color: var(--mute); margin-top: 18px; font-size: 15px; }
 .pick b { font: 400 15px/1.1 var(--display); display: block; }
 .pick span { font-size: 13px; color: var(--mute); display: block; line-height: 1.15; }
 .pick em { font-style: normal; font-size: 12px; color: var(--amber); letter-spacing: .04em; text-transform: uppercase; }
@@ -184,6 +194,15 @@ body {
     <div class="ctaRow"><button class="cta" id="fightBtn">FIGHT</button></div>
   </section>
 
+  <section id="vs" class="overlay" hidden>
+    <div class="vsRow">
+      <div class="vsSide you"><canvas id="vsP"></canvas><b id="vsPName"></b><span>YOU</span></div>
+      <div class="vsMark">VS</div>
+      <div class="vsSide cpu"><canvas id="vsC"></canvas><b id="vsCName"></b><span>CPU</span></div>
+    </div>
+    <div class="vsTag" id="vsTag"></div>
+  </section>
+
   <section id="result" class="overlay" hidden>
     <div id="resultTitle">YOU WIN</div>
     <div id="resultInfo"></div>
@@ -240,7 +259,7 @@ function newMove(name) {
 }
 function Frames(m, s, a, r) { m.startup = Math.max(2, s); m.active = Math.max(1, a); m.recovery = Math.max(4, r); }
 function Hit(m, dmg, chip, guard, hs, bs, kb) { m.damage = dmg; m.chip = chip; m.guardDamage = guard; m.hitstun = hs; m.blockstun = bs; m.knockback = kb; }
-function Box(m, len, h) { m.hbOff = [0.2 + len * 0.5, 0.55]; m.hbSize = [len, h]; }
+function Box(m, len, h, y) { m.hbOff = [0.2 + len * 0.5, y == null ? 0.85 : y]; m.hbSize = [len, h]; }
 function Shot(m, speed, size, life, color) { m.projectile = true; m.hbSize = [0, 0]; m.pSpeed = speed; m.pSize = [size, size]; m.pLife = life; m.pColor = color; Frames(m, 12, 2, 22); }
 function Scale(v, f) { return Math.max(1, rint(v * f)); }
 function Move(name, cfg) { const m = newMove(name); cfg(m); return m; }
@@ -252,23 +271,50 @@ function Super(name, gesture, cfg) {
 }
 function Look(b, body, accent, segs, w, h, legs) {
   b.body = body; b.accent = accent; b.segs = segs; b.segSize = [w, h]; b.legPairs = legs;
-  b.hurtSize = [clamp(segs * w * 0.6, 0.8, 1.3), 1];
+  b.hurtSize = [clamp(segs * w * 0.6, 0.8, 1.1), 1.6];
 }
 function Bug(name, tagline, power, speed, reach, cfg) {
   const b = { name, tagline, unlockWins: 0, specialClass: false, maxHealth: 100, walkSpeed: 2.4, range: 1.25,
-    hurtOff: [0, 0.55], hurtSize: [0.9, 1], body: [0.5, 0.5, 0.5], accent: [1, 1, 1], segs: 3, segSize: [0.45, 0.4],
+    hurtOff: [0, 0.8], hurtSize: [0.9, 1.6], body: [0.5, 0.5, 0.5], accent: [1, 1, 1], segs: 3, segSize: [0.45, 0.4],
     legPairs: 3, wings: false, horn: 0, hover: 0 };
   cfg(b);
-  b.PL = Move('Punch Light', m => { m.tier = Tier.Light; Frames(m, 4 + speed, 3, 8 + speed); Hit(m, Scale(4, power), 0, 6, 14, 9, 2); Box(m, reach * 1.25, 0.8); m.meterGain = 6; });
-  b.KL = Move('Kick Light', m => { m.tier = Tier.Light; Frames(m, 6 + speed, 3, 10 + speed); Hit(m, Scale(5, power), 1, 8, 15, 10, 2.5); Box(m, reach * 1.3, 0.7); m.lunge = 1; m.meterGain = 6; });
-  b.PH = Move('Punch Heavy', m => { m.tier = Tier.Heavy; Frames(m, 9 + speed, 4, 16 + speed); Hit(m, Scale(9, power), 2, 18, 20, 13, 3.5); Box(m, reach * 1.45, 0.85); m.meterGain = 10; });
-  b.KH = Move('Kick Heavy', m => { m.tier = Tier.Heavy; Frames(m, 12 + speed, 4, 20 + speed); Hit(m, Scale(11, power), 2, 22, 22, 15, 5); Box(m, reach * 1.5, 0.8); m.knockdown = true; m.lunge = 1.5; m.meterGain = 10; });
+  b.PL = Move('Punch Light', m => { m.tier = Tier.Light; Frames(m, 4 + speed, 3, 8 + speed); Hit(m, Scale(4, power), 0, 6, 14, 9, 2); Box(m, reach * 1.25, 0.8, 1.05); m.meterGain = 6; m.kind = 'jab'; });
+  b.KL = Move('Kick Light', m => { m.tier = Tier.Light; Frames(m, 6 + speed, 3, 10 + speed); Hit(m, Scale(5, power), 1, 8, 15, 10, 2.5); Box(m, reach * 1.3, 0.7, 0.45); m.lunge = 1; m.meterGain = 6; m.kind = 'kick'; });
+  b.PH = Move('Punch Heavy', m => { m.tier = Tier.Heavy; Frames(m, 9 + speed, 4, 16 + speed); Hit(m, Scale(9, power), 2, 18, 20, 13, 3.5); Box(m, reach * 1.45, 0.85, 1.0); m.meterGain = 10; m.kind = 'straight'; });
+  b.KH = Move('Kick Heavy', m => { m.tier = Tier.Heavy; Frames(m, 12 + speed, 4, 20 + speed); Hit(m, Scale(11, power), 2, 22, 22, 15, 5); Box(m, reach * 1.5, 0.8, 0.75); m.knockdown = true; m.lunge = 1.5; m.meterGain = 10; m.kind = 'highkick'; });
+  for (const m of [b.SA, b.SB, b.SU]) {
+    if (!m || m.kind) continue;
+    if (m.projectile) m.kind = 'shot';
+    else if (m.tier === Tier.Super) m.kind = 'super';
+    else if (m.armored) m.kind = 'armor';
+    else if (m.unblockable && m.knockdown) m.kind = 'grab';
+    else if (m.hbSize[0] >= 2.3) m.kind = 'whip';
+    else if (m.lunge > 4) m.kind = 'lunge';
+    else m.kind = 'uppercut';
+  }
+  b.form = Object.assign({ scale: 1, legLen: 0.72, legW: 0.08, torso: [0.36, 0.5], abd: [0.45, 0.36], abdHang: -30,
+    head: [0.34, 0.3], eyes: 'one', eye: 0.05, mandible: 0.1, antenna: 0.3, horn: 0, arms: 2, armW: 0.065,
+    upper: 0.27, fore: 0.27, hand: 'fist', wings: 'none' }, FORMS[name] || {});
   return b;
 }
 function getMove(b, cmd) {
   switch (cmd) { case C.PL: return b.PL; case C.PH: return b.PH; case C.KL: return b.KL; case C.KH: return b.KH; case C.SA: return b.SA; case C.SB: return b.SB; case C.SU: return b.SU; }
   return null;
 }
+
+// How each bug looks standing upright (dimensions in world units before scale).
+const FORMS = {
+  'Ant': { torso: [0.3, 0.44], abd: [0.5, 0.42], abdHang: -25, head: [0.42, 0.36], mandible: 0.18, antenna: 0.38 },
+  'Roach': { scale: 1.02, torso: [0.36, 0.52], abd: [0.5, 0.3], abdHang: -50, head: [0.3, 0.26], eye: 0.045, mandible: 0.08, antenna: 0.7, wings: 'shell', shellColor: [0.6, 0.38, 0.2], legW: 0.07, spiky: true },
+  'Beetle': { scale: 1.08, legLen: 0.64, torso: [0.56, 0.6], abd: [0.52, 0.42], abdHang: -35, head: [0.32, 0.28], horn: 0.42, mandible: 0.06, antenna: 0.16, wings: 'shell', shellColor: [0.2, 0.36, 0.62], armW: 0.085, legW: 0.1, upper: 0.28, fore: 0.28 },
+  'Bee': { scale: 0.98, torso: [0.4, 0.44], fuzzy: true, abd: [0.52, 0.4], abdHang: -40, stripes: true, stinger: true, head: [0.32, 0.3], eyes: 'compound', eye: 0.1, eyeColor: [0.1, 0.08, 0.06], antenna: 0.28, mandible: 0.06, wings: 'bee', limb: [0.18, 0.14, 0.1], abdColor: [0.95, 0.75, 0.12] },
+  'Fly': { scale: 0.94, torso: [0.38, 0.44], abd: [0.38, 0.32], abdHang: -45, head: [0.36, 0.32], eyes: 'compound', eye: 0.13, eyeColor: [0.78, 0.14, 0.1], antenna: 0.08, mandible: 0, wings: 'fly', limb: [0.16, 0.18, 0.16], spiky: true },
+  'Termite': { scale: 0.97, torso: [0.3, 0.44], abd: [0.44, 0.34], abdHang: -30, abdColor: [0.92, 0.85, 0.68], head: [0.42, 0.38], headColor: [0.78, 0.46, 0.2], eye: 0.035, mandible: 0.28, jaw: [0.35, 0.18, 0.08], antenna: 0.25, limb: [0.86, 0.76, 0.56] },
+  'Millipede': { scale: 1.05, legLen: 0.66, segmented: 4, torso: [0.3, 0.64], head: [0.3, 0.26], antenna: 0.25, mandible: 0.05, arms: 4, upper: 0.22, fore: 0.22, armW: 0.05, abd: null, limb: [0.85, 0.52, 0.2] },
+  'Spider': { torso: [0.36, 0.42], abd: [0.62, 0.56], abdHang: -15, mark: true, head: [0.3, 0.26], eyes: 'spider', mandible: 0, fangs: true, antenna: 0, arms: 3, hand: 'claw', legW: 0.06, armW: 0.05, upper: 0.3, fore: 0.32, legLen: 0.78, limb: [0.2, 0.17, 0.22], spiky: true },
+  'Stink Bug': { shield: true, torso: [0.5, 0.6], abd: null, head: [0.26, 0.24], antenna: 0.35, eye: 0.04, mandible: 0.05 },
+  'Mantis': { scale: 1.1, legLen: 0.8, torso: [0.24, 0.56], abd: [0.62, 0.24], abdHang: -55, headShape: 'tri', head: [0.3, 0.3], eyes: 'compound', eye: 0.075, eyeColor: [0.55, 0.85, 0.35], antenna: 0.3, mandible: 0.04, hand: 'scythe', upper: 0.3, fore: 0.34, wings: 'mantis', legW: 0.06, armW: 0.06 },
+};
 
 const ROSTER = [
   Bug('Ant', 'Balanced rushdown', 1, 0, 1, b => {
@@ -293,14 +339,14 @@ const ROSTER = [
     b.SU = Super('Goliath Slam', G.Star, m => { m.damage = 36; m.armored = true; m.guardDamage = 100; Frames(m, 20, 6, 34); });
   }),
   Bug('Bee', 'Keeps away with stingers', 0.9, 0, 1.15, b => {
-    b.maxHealth = 85; b.walkSpeed = 2.6; b.range = 1.6; b.wings = true; b.hover = 0.4;
+    b.maxHealth = 85; b.walkSpeed = 2.6; b.range = 1.6; b.wings = true;
     Look(b, [0.95, 0.75, 0.1], [0.15, 0.12, 0.1], 3, 0.42, 0.4, 3);
     b.SA = Special('Stinger Shot', G.QF, m => { m.damage = 9; m.poisonFrames = 120; Shot(m, 8, 0.25, 80, [1, 0.9, 0.3, 1]); });
     b.SB = Special('Dive Bomb', G.Vee, m => { m.lunge = 7; Frames(m, 9, 6, 20); });
     b.SU = Super('Hive Fury', G.Circle, m => { m.damage = 28; m.poisonFrames = 240; m.poisonDmg = 2; Shot(m, 7, 0.8, 120, [1, 0.8, 0.1, 1]); });
   }),
   Bug('Fly', 'Fastest, fragile', 0.75, -2, 0.95, b => {
-    b.maxHealth = 75; b.walkSpeed = 3.4; b.range = 1.15; b.wings = true; b.hover = 0.45;
+    b.maxHealth = 75; b.walkSpeed = 3.4; b.range = 1.15; b.wings = true;
     Look(b, [0.25, 0.35, 0.3], [0.6, 0.15, 0.15], 2, 0.5, 0.42, 3);
     b.SA = Special('Buzz Blitz', G.Zed, m => { m.damage = 8; m.lunge = 10; Frames(m, 5, 5, 14); });
     b.SB = Special('Gut Spray', G.QB, m => { m.damage = 6; m.slowFrames = 180; Shot(m, 5, 0.4, 90, [0.6, 0.7, 0.3, 1]); });
@@ -368,7 +414,7 @@ class Fighter {
     this.knockVel = 0; this.poisonFrames = 0; this.slowFrames = 0; this.comboHits = 0; this.blockHeld = false;
     this.bufCmd = C.None; this.bufLeft = 0; this.move = null; this.moveHasHit = false;
     this.state = S.Idle; this.frame = 0; this.serial = (this.serial || 0) + 1; this.stun = 0;
-    this.poisonDmg = 1; this.poisonClock = 0; this.shownHealth = this.health;
+    this.poisonDmg = 1; this.poisonClock = 0; this.shownHealth = this.health; this.trail = [];
   }
   get distance() { return Math.abs(this.opp.x - this.x); }
   get isBlocking() { return this.state === S.Block || this.state === S.Blockstun; }
@@ -459,6 +505,7 @@ class Fighter {
     this.bufCmd = C.None; this.bufLeft = 0;
     this.meter -= m.meterCost; this.move = m;
     this.change(S.Attack);
+    if (this.onMoveStart) this.onMoveStart(this, m);
     return true;
   }
   change(next) {
@@ -539,6 +586,8 @@ const fight = {
     this.projectiles.length = 0;
     this.player = new Fighter(pBug, true); this.cpu = new Fighter(cBug, false);
     this.player.opp = this.cpu; this.cpu.opp = this.player;
+    this.player.onMoveStart = this.cpu.onMoveStart = (f, m) => this.moveStarted(f, m);
+    this.freeze = 0; this.freezeBy = null; this.slowUntil = 0;
     this.ai.bind(this.cpu, Math.floor(Progress.wins / 2));
     if (DEMO_MODE) { this.playerAI = new AIBrain(); this.playerAI.bind(this.player, 2); } else this.playerAI = null;
     this.round = 0; this.pWins = 0; this.cWins = 0;
@@ -576,7 +625,15 @@ const fight = {
         break;
     }
   },
+  moveStarted(f, m) {
+    if (m.tier === Tier.Super) {
+      this.freeze = 42; this.freezeBy = f;
+      hud.superCall(f, m.name); cam.shake(0.12); sfx.superStart(); haptics(true);
+    } else if (m.tier === Tier.Special) hud.callout(f, m.name);
+    if (m.lunge > 3) fx.dust(f.x - f.facing * 0.3, 5, -f.facing);
+  },
   tickFight() {
+    if (this.freeze > 0) { this.freeze--; if (this.freeze === 0) this.freezeBy = null; return; }
     if (this.hitstop > 0) { this.hitstop--; return; }
     this.ai.tick(); if (this.playerAI) this.playerAI.tick();
     this.player.tick(this); this.cpu.tick(this);
@@ -608,7 +665,7 @@ const fight = {
     this.applyHit(att, def, att.move, contact(hb, hu));
   },
   spawnProjectile(owner, m) {
-    const y = owner.data.hurtOff[1] + owner.data.hover;
+    const y = 1.02 * owner.data.form.scale;
     this.projectiles.push({ owner, move: m, dir: owner.facing, x: owner.x + owner.facing * 0.6, y, life: m.pLife, age: 0 });
     sfx.shoot();
   },
@@ -655,11 +712,12 @@ const fight = {
     if (att.comboHits >= 2) hud.combo(att.isPlayer, att.comboHits);
     if (def.health <= 0) {
       def.enterKO(m.knockback + 2); this.hitstop = 0;
+      this.slowUntil = now() + 1.3; hud.flash = 1; fx.dust(def.x - def.facing * 0.6, 12, -def.facing);
       cam.shake(0.45); haptics(true); sfx.ko();
       this.endRound(att, 'K.O.');
       return;
     }
-    if (!armored) { if (m.knockdown) def.enterKnockdown(m.knockback); else def.enterHitstun(m.hitstun, m.knockback); }
+    if (!armored) { if (m.knockdown) { def.enterKnockdown(m.knockback); fx.dust(def.x - def.facing * 0.6, 8, -def.facing); } else def.enterHitstun(m.hitstun, m.knockback); }
     if (cornered) att.knockVel = -att.facing * m.knockback * 0.6;
     this.hitstop = heavy ? 9 : 5;
     cam.shake(heavy ? 0.22 : 0.08); haptics(heavy); sfx.hit(heavy);
@@ -672,6 +730,7 @@ const fight = {
   endRound(winner, text) {
     if (winner === this.player) this.pWins++; else this.cWins++;
     if (winner.state !== S.KO) winner.enterVictory();
+    if (winner.health >= winner.data.maxHealth) text = 'PERFECT';
     input.releaseBlock();
     hud.banner(text, 1.6);
     this.setPhase(Phase.RoundEnd);
@@ -762,13 +821,17 @@ function recognize(points, shapes) {
 
 // ---------- Effects ----------
 const fx = {
-  sparks: [], numbers: [],
-  reset() { this.sparks.length = 0; this.numbers.length = 0; },
+  sparks: [], numbers: [], dusts: [],
+  reset() { this.sparks.length = 0; this.numbers.length = 0; this.dusts.length = 0; },
+  dust(x, n, dir) {
+    for (let i = 0; i < n; i++) this.dusts.push({ x: x + (Math.random() - 0.5) * 0.4, y: 0.05, vx: (dir || 0) * (0.4 + Math.random()) + (Math.random() - 0.5) * 1.2, vy: 0.3 + Math.random() * 0.8, t: 0, life: 0.5 + Math.random() * 0.4, s: 0.12 + Math.random() * 0.14 });
+  },
   spark(x, y, color, size) { this.sparks.push({ x, y, color, size, t: 0, seed: Math.random() * 6.28 }); },
   number(x, y, value, heavy) { this.numbers.push({ x, y, value, heavy, t: 0 }); },
   update(dt) {
     for (let i = this.sparks.length - 1; i >= 0; i--) if ((this.sparks[i].t += dt) > 0.26) this.sparks.splice(i, 1);
     for (let i = this.numbers.length - 1; i >= 0; i--) if ((this.numbers[i].t += dt) > 0.8) this.numbers.splice(i, 1);
+    for (let i = this.dusts.length - 1; i >= 0; i--) { const d = this.dusts[i]; d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy -= 1.2 * dt; d.vx *= 0.96; if (d.t > d.life) this.dusts.splice(i, 1); }
   },
 };
 function haptics(heavy) { try { if (navigator.vibrate && sfx.on) navigator.vibrate(heavy ? 35 : 12); } catch (e) {} }
@@ -807,6 +870,7 @@ const sfx = {
   shoot() { this.tone(520, 0.12, 'triangle', 0.1, 1.8); },
   ok() { this.tone(660, 0.06, 'square', 0.07); setTimeout(() => this.tone(990, 0.08, 'square', 0.07), 60); },
   bad() { this.tone(180, 0.12, 'square', 0.06, 0.8); },
+  superStart() { this.tone(220, 0.5, 'sawtooth', 0.12, 4); this.burst(0.5, 2000, 0.3); },
   fight() { this.tone(440, 0.1, 'square', 0.08); setTimeout(() => this.tone(880, 0.18, 'square', 0.08), 90); },
 };
 
@@ -821,9 +885,10 @@ const cam = {
     let tx = 0, tw = 7;
     if (fight.player) {
       const p = fight.player.x, c = fight.cpu.x, mid = (p + c) / 2, d = Math.abs(c - p);
-      tw = clamp(d + 4.2, 6, 8.8);
+      tw = clamp(d + 3.6, 5.4, 8.6);
       const limit = STAGE_HALF + 1.3, half = tw / 2;
       tx = half >= limit ? 0 : clamp(mid, -limit + half, limit - half);
+      if (fight.freeze > 0 && fight.freezeBy) { tw = 4.4; tx = clamp(fight.freezeBy.x + fight.freezeBy.facing * 0.4, -limit + 2.2, limit - 2.2); }
     }
     const k = this.snap ? 1 : 1 - Math.exp(-dt * 6);
     this.snap = false;
@@ -848,144 +913,492 @@ function rgba(c, tint, alpha) {
 }
 const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
-// Procedural rig (mirrors BugVisual.Build).
-function buildRig(b) {
-  const seg = b.segSize, spacing = seg[0] * 0.78, count = Math.max(2, b.segs);
-  const bodyY = b.hover + LEG_LENGTH + seg[1] * 0.5, backX = -(count - 1) * spacing * 0.5;
-  const pairs = clamp(b.legPairs, 1, 8), legSpan = (count - 1) * spacing * 0.8;
-  const legs = [[], []];
-  for (let i = 0; i < pairs; i++) {
-    const t = pairs === 1 ? 0.5 : i / (pairs - 1), x = -legSpan * 0.5 + legSpan * t;
-    for (let side = 0; side < 2; side++) {
-      const col = side === 0 ? b.accent.map(v => v * 0.75) : b.accent;
-      legs[side].push({ x: x + side * 0.05, y: bodyY - seg[1] * 0.2, w: 0.06, h: LEG_LENGTH + seg[1] * 0.3, color: col });
+// ---------- Upright fighter rig ----------
+// Every bug stands on two hind legs; the remaining limb pairs are arms. All poses are
+// procedural, driven by the fighter's FSM state and the current move's frame data.
+const DEG = Math.PI / 180;
+const OUTLINE = 'rgba(16,10,6,0.9)';
+function ellipse(ctx, x, y, w, h, fill) { ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+function buildRig(b) { return b.form; }
+function ik(a, t, l1, l2, bend) {
+  const dx = t[0] - a[0], dy = t[1] - a[1];
+  const d = clamp(Math.hypot(dx, dy), Math.abs(l1 - l2) + 0.001, l1 + l2 - 0.001);
+  const base = Math.atan2(dy, dx);
+  const ang = base + bend * Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+  return [[a[0] + Math.cos(ang) * l1, a[1] + Math.sin(ang) * l1], [a[0] + Math.cos(base) * d, a[1] + Math.sin(base) * d]];
+}
+const lerp2 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+
+function computePose(f, time) {
+  const F = f.data.form;
+  const P = { hipX: 0, hipY: F.legLen * 0.86, lean: 7, head: 0, rot: 0, ox: 0, oy: 0,
+    nFoot: [0.2, 0], fFoot: [-0.26, 0], nH: [0.3, 0.05], fH: [0.17, -0.06],
+    wing: 0.12, glow: null, glowK: 0, glowAt: null, flurry: -1, spread: 0, mouth: 0.15, shield: false };
+  const reach = F.upper + F.fore;
+  const bob = Math.sin(time * 5 + (f.isPlayer ? 0 : 1.3));
+  switch (f.state) {
+    case S.Idle:
+      P.hipY += bob * 0.015; P.nH[1] += bob * 0.02; P.fH[1] += bob * 0.015; break;
+    case S.Walk: {
+      const p = time * 11 * (f.data.walkSpeed / 2.4);
+      P.nFoot = [0.2 + Math.sin(p) * 0.14, Math.max(0, Math.cos(p)) * 0.08];
+      P.fFoot = [-0.26 - Math.sin(p) * 0.14, Math.max(0, -Math.cos(p)) * 0.08];
+      P.hipY += Math.abs(Math.sin(p)) * 0.02; P.lean = 10; P.nH[1] += Math.sin(p) * 0.03; break;
     }
+    case S.Block: case S.Blockstun:
+      P.hipY -= 0.07; P.lean = 3; P.nH = [0.22, 0.17]; P.fH = [0.2, 0.07]; P.head = 12; P.shield = true;
+      if (f.state === S.Blockstun) P.ox = -0.05;
+      break;
+    case S.Attack: poseAttack(f, P, reach, time); break;
+    case S.Hitstun:
+      P.lean = -20; P.head = -25; P.ox = -0.1; P.nH = [0.05, -0.28]; P.fH = [-0.08, -0.2]; P.hipY -= 0.04; P.mouth = 1; break;
+    case S.Knockdown: case S.KO:
+      P.rot = 90; P.oy = F.torso[0] * 0.5 + 0.09; P.lean = 0; P.hipY = F.legLen * 0.95;
+      P.nFoot = [0.15, 0.02]; P.fFoot = [-0.05, 0.05]; P.nH = [-0.05, 0.3]; P.fH = [0.12, 0.22]; P.head = -20; P.mouth = 1;
+      if (f.state === S.Knockdown) P.nFoot[0] += Math.sin(time * 18) * 0.04;
+      break;
+    case S.GetUp: {
+      const t = clamp(f.frame / GETUP_FRAMES, 0, 1), e = 1 - (1 - t) * (1 - t);
+      P.rot = lerp(90, 0, e); P.oy = lerp(F.torso[0] * 0.5 + 0.09, 0, e); P.hipY -= 0.12 * (1 - t); break;
+    }
+    case S.Victory:
+      P.oy = Math.abs(Math.sin(time * 6)) * 0.14; P.nH = [0.12, 0.55]; P.fH = [-0.08, 0.5]; P.head = -15; P.wing = 1; P.lean = -4; break;
   }
-  const segs = [];
-  for (let i = 0; i < count - 1; i++) {
-    const grow = i === 0 ? 1.15 : 1;
-    segs.push({ x: backX + i * spacing, y: bodyY, w: seg[0] * grow, h: seg[1] * grow, color: i % 2 === 0 ? b.body : mix(b.body, b.accent, 0.25) });
-  }
-  return { bodyY, backX, spacing, headX: backX + (count - 1) * spacing, headY: bodyY + seg[1] * 0.05, legs, segs };
+  return P;
 }
 
-function ellipse(ctx, x, y, w, h, fill) { ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
-
-// Pose + draw one bug in local space (mirrors BugVisual.Update). ctx is y-up, origin at the bug's feet.
-function drawBug(ctx, f, time, opts) {
-  const d = f.data, rig = f.rig, seg = d.segSize, facing = f.facing;
-  let ox = 0, oy = 0, tilt = 0, squash = 1, legSwing = 0, headTilt = 0, tint = [1, 1, 1];
-  switch (f.state) {
-    case S.Idle: oy = Math.sin(time * 4) * 0.02; break;
-    case S.Walk: legSwing = 28; oy = Math.abs(Math.sin(time * 14)) * 0.03; break;
-    case S.Block: case S.Blockstun: squash = 0.82; ox = -0.08; headTilt = -35; tint = [0.7, 0.8, 1]; break;
-    case S.Attack: {
-      const m = f.move; if (!m) break;
-      const fr = f.frame, st = f.effStartup, reach = m.tier === Tier.Light ? 0.22 : 0.4;
-      if (fr < st) { const t = fr / Math.max(1, st); ox = -0.14 * t; headTilt = 25 * t; tilt = 6 * t; }
-      else if (fr < st + m.active) { ox = reach; headTilt = -30; tilt = -8; }
-      else { const t = (fr - st - m.active) / Math.max(1, m.recovery); ox = lerp(reach, 0, t); headTilt = lerp(-30, 0, t); tilt = lerp(-8, 0, t); }
+function poseAttack(f, P, reach, time) {
+  const m = f.move; if (!m) return;
+  const fr = f.frame, st = f.effStartup;
+  let ph, t;
+  if (fr < st) { ph = 0; t = fr / Math.max(1, st); }
+  else if (fr < st + m.active) { ph = 1; t = (fr - st) / Math.max(1, m.active); }
+  else { ph = 2; t = (fr - st - m.active) / Math.max(1, m.recovery); }
+  const ext = ph === 0 ? 0 : (ph === 1 ? 1 : 1 - t);
+  const wind = ph === 0 ? t : 0;
+  P.mouth = ph === 0 ? 0.3 + 0.7 * t : 0.5;
+  const gN = P.nH.slice(), gF = P.fH.slice();
+  switch (m.kind) {
+    case 'jab':
+      P.nH = lerp2([gN[0] - 0.08 * wind, gN[1]], [reach * 0.98, 0.04], ext); P.lean += 8 * ext; P.ox = 0.08 * ext; break;
+    case 'straight':
+      P.fH = lerp2([gF[0] - 0.1 * wind, gF[1]], [reach + 0.05, 0.03], ext); P.nH = lerp2(gN, [0.1, -0.06], ext);
+      P.lean += 16 * ext - 8 * wind; P.ox = 0.14 * ext; break;
+    case 'kick':
+      P.nFoot = ph === 0 ? lerp2([0.2, 0], [0.18, 0.32], t) : lerp2([0.2, 0], [0.72, 0.48], ext);
+      P.lean -= 12 * ext; P.ox = 0.05 * ext; P.nH = [0.2, 0.1]; break;
+    case 'highkick':
+      P.nFoot = ph === 0 ? lerp2([0.2, 0], [0.1, 0.45], t) : lerp2([0.2, 0], [0.62, 0.98], ext);
+      P.lean -= 26 * ext + 6 * wind; P.ox = 0.06 * ext; P.nH = [0.1, 0.15]; P.fH = [-0.15, 0]; break;
+    case 'lunge':
+      P.lean += 30 * ext - 10 * wind; P.hipY -= 0.12 * wind + 0.06 * ext;
+      P.nH = lerp2(gN, [reach, 0], ext); P.fH = lerp2(gF, [reach * 0.85, -0.1], ext);
+      P.fFoot = lerp2([-0.26, 0], [-0.6, 0.06], ext); P.nFoot = lerp2([0.2, 0], [0.38, 0.04], ext);
+      P.wing = Math.max(P.wing, ext); P.ox = 0.1 * ext; break;
+    case 'shot':
+      P.nH = ph === 0 ? lerp2(gN, [0.06, -0.02], t) : lerp2(gN, [reach * 0.92, 0.02], ext);
+      P.fH = ph === 0 ? lerp2(gF, [0.04, -0.08], t) : lerp2(gF, [reach * 0.85, -0.06], ext);
+      P.lean += 12 * ext - 10 * wind; P.head = -10 * wind + 8 * ext;
+      if (ph === 0) { P.glow = m.pColor; P.glowK = t; P.glowAt = 'hands'; }
+      break;
+    case 'armor':
+      P.hipY -= 0.1; P.lean += 28 * (ph === 0 ? t : ext); P.nH = [0.16, 0.12]; P.fH = [0.14, 0.02]; P.head = 18; P.ox = 0.12 * ext;
+      if (ph < 2) { P.glow = [1, 0.72, 0.25]; P.glowK = 0.7 + 0.3 * Math.sin(time * 30); }
+      break;
+    case 'uppercut':
+      if (ph === 0) { P.hipY -= 0.12 * t; P.nH = lerp2(gN, [0.16, -0.28], t); P.lean += 10 * t; }
+      else { P.hipY += 0.1 * ext; P.nH = lerp2([0.16, -0.28], [0.26, 0.62], ext); P.lean -= 6 * ext; P.head = -15 * ext; }
+      break;
+    case 'grab': {
+      const k = ph === 0 ? t : 1;
+      P.nH = lerp2(gN, [reach * 0.95, -0.12], k); P.fH = lerp2(gF, [reach * 0.9, -0.05], k); P.lean += 18 * (ph === 0 ? t : ext);
+      if (ph === 2) { P.nH = lerp2(P.nH, [0.25, 0.5], t); P.fH = lerp2(P.fH, [0.2, 0.45], t); }
       break;
     }
-    case S.Hitstun: tilt = 16; ox = -0.1; tint = [1, 0.55, 0.5]; break;
-    case S.Knockdown: case S.KO:
-      tilt = 180; oy = rig.bodyY + seg[1] * 0.5; legSwing = f.state === S.KO ? 0 : 40; tint = [0.85, 0.75, 0.75]; break;
-    case S.GetUp: { const t = clamp(f.frame / GETUP_FRAMES, 0, 1); tilt = lerp(180, 0, t); oy = lerp(rig.bodyY + seg[1] * 0.5, 0, t); break; }
-    case S.Victory: oy = Math.abs(Math.sin(time * 7)) * 0.3; headTilt = 20; break;
+    case 'whip':
+      P.nH = lerp2(gN, [reach, 0.12], ext); P.fH = lerp2(gF, [reach * 0.9, -0.02], ext); P.spread = ext; P.lean += 12 * ext - 8 * wind; break;
+    case 'super':
+      P.glow = [0.75, 0.38, 0.88]; P.glowK = 0.75 + 0.25 * Math.sin(time * 25);
+      if (ph === 0) { P.hipY -= 0.1 * t; P.lean -= 8 * t; P.nH = lerp2(gN, [0.08, 0.22], t); P.fH = lerp2(gF, [0.02, 0.16], t); P.wing = Math.max(P.wing, t); }
+      else if (ph === 1) { P.lean += 18; P.ox = 0.1; P.flurry = fr; P.wing = 1; P.fFoot = [-0.45, 0]; }
+      else { P.lean += 18 * ext; P.ox = 0.1 * ext; }
+      break;
   }
-  if (f.poisonFrames > 0) { const k = lerp(1, 0.6, 0.5 + 0.5 * Math.sin(time * 10)); tint = [tint[0] * k, tint[1], tint[2] * lerp(1, 0.5, 0.5 + 0.5 * Math.sin(time * 10))]; }
-  if (f.slowFrames > 0) tint = [tint[0] * 0.75, tint[1] * 0.85, tint[2]];
-  if (f.flash > 0) tint = [2.2, 2.2, 2.2];
-  if (opts && opts.silhouette) tint = [0.32, 0.36, 0.33];
-  const D = Math.PI / 180;
+}
 
-  // Ground shadow (not part of the rig, stays flat on the floor).
-  if (!(opts && opts.noShadow)) {
-    const span = (Math.max(2, d.segs) - 1) * rig.spacing + seg[0];
-    ellipse(ctx, 0, 0.02, span * 1.05, 0.14, `rgba(0,0,0,${d.hover > 0 ? 0.18 : 0.28})`);
+function shadeFill(ctx, col, T, rx, ry) {
+  const c = [col[0] * T[0], col[1] * T[1], col[2] * T[2]];
+  const g = ctx.createRadialGradient(-rx * 0.35, ry * 0.45, 0, 0, 0, Math.max(rx, ry) * 1.15);
+  g.addColorStop(0, rgba(c.map(v => Math.min(1, v * 1.45 + 0.07))));
+  g.addColorStop(0.55, rgba(c));
+  g.addColorStop(1, rgba(c.map(v => v * 0.5)));
+  return g;
+}
+function blob(ctx, x, y, rx, ry, rotDeg, col, T) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rotDeg * DEG);
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = shadeFill(ctx, col, T, rx, ry); ctx.fill();
+  ctx.lineWidth = 0.022; ctx.strokeStyle = OUTLINE; ctx.stroke();
+  ctx.restore();
+}
+function strokePath(ctx, pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); }
+function limb(ctx, pts, w, col, T) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  strokePath(ctx, pts);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = w + 0.04; ctx.stroke();
+  ctx.strokeStyle = rgba(col, T); ctx.lineWidth = w; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = w * 0.3; ctx.stroke();
+  for (let i = 1; i < pts.length - 1; i++) {
+    ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], w * 0.62, 0, Math.PI * 2); ctx.fillStyle = rgba(col.map(v => v * 0.8), T); ctx.fill();
   }
+}
+function curve(ctx, a, c, b, w, col, T) {
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(c[0], c[1], b[0], b[1]);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = w + 0.03; ctx.stroke();
+  ctx.strokeStyle = rgba(col, T); ctx.lineWidth = w; ctx.stroke();
+}
+
+window.drawBug = drawBug;
+function drawBug(ctx, f, time, opts) {
+  opts = opts || {};
+  const d = f.data, F = d.form, P = computePose(f, time);
+  let T = [1, 1, 1];
+  if (f.poisonFrames > 0) { const k = 0.5 + 0.5 * Math.sin(time * 10); T = [lerp(1, 0.65, k), 1, lerp(1, 0.55, k)]; }
+  if (f.slowFrames > 0) T = [T[0] * 0.75, T[1] * 0.85, T[2]];
+  if (f.flash > 0) T = [2.4, 2.4, 2.4];
+  if (opts.silhouette) T = [0.3, 0.34, 0.31];
+  if (opts.ghost) T = opts.ghost;
+
+  if (!opts.noShadow) ellipse(ctx, P.ox * f.facing, 0.02, 0.95 * F.scale, 0.13, 'rgba(0,0,0,0.3)');
 
   ctx.save();
-  ctx.translate(ox * facing, oy);
-  ctx.rotate(tilt * facing * D);
-  ctx.scale(facing, squash);
-  const outline = 'rgba(10,8,6,0.45)';
-  ctx.lineWidth = 0.025;
-  // Legs (drawn behind the body), back side first.
-  for (let side = 0; side < 2; side++) {
-    rig.legs[side].forEach((L, i) => {
-      const idx = side + i * 2;
-      const swing = legSwing === 0 ? 0 : Math.sin(time * 20 + idx * 1.7) * legSwing;
-      ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(swing * D);
-      ctx.fillStyle = rgba(L.color, tint); ctx.fillRect(-L.w / 2, -L.h, L.w, L.h);
+  ctx.scale(f.facing, 1);
+  ctx.translate(P.ox, P.oy);
+  ctx.rotate(P.rot * DEG);
+  ctx.scale(F.scale, F.scale);
+
+  const L = P.lean * DEG, up = [Math.sin(L), Math.cos(L)], fw = [Math.cos(L), -Math.sin(L)];
+  const hip = [P.hipX, P.hipY];
+  const at = (a, b) => [hip[0] + fw[0] * a + up[0] * b, hip[1] + fw[1] * a + up[1] * b];
+  const tH = F.torso[1];
+  const hA = (P.lean + P.head) * DEG, hU = [Math.sin(hA), Math.cos(hA)], hF = [Math.cos(hA), -Math.sin(hA)];
+  const neck = at(0.05, tH * 0.98);
+  const headC = [neck[0] + hU[0] * F.head[1] * 0.42 + hF[0] * 0.05, neck[1] + hU[1] * F.head[1] * 0.42 + hF[1] * 0.05];
+  const hp = (a, b) => [headC[0] + hF[0] * a + hU[0] * b, headC[1] + hF[1] * a + hU[1] * b];
+  const colLimb = F.limb || mix(d.body, d.accent, 0.5), colFar = colLimb.map(v => v * 0.62);
+  const colHead = F.headColor || mix(d.body, d.accent, 0.3), colAbd = F.abdColor || mix(d.body, d.accent, 0.15);
+  const reach = F.upper + F.fore;
+
+  // Glow aura behind the body.
+  if (P.glow && P.glowAt !== 'hands') {
+    const c = at(0, tH * 0.4), g = ctx.createRadialGradient(c[0], c[1], 0.1, c[0], c[1], 1.1);
+    g.addColorStop(0, rgba(P.glow, null, 0.55 * P.glowK)); g.addColorStop(1, rgba(P.glow, null, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c[0], c[1], 1.1, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Wings (far one goes behind everything).
+  const wingBase = at(-0.1, tH * 0.8);
+  const flap = Math.sin(time * 60) * 22 * P.wing;
+  const drawWing = (rotDeg, len, wid, far) => {
+    if (opts.silhouette) return;
+    const a = rotDeg * DEG - L, dir = [Math.cos(a), Math.sin(a)];
+    ctx.save(); ctx.translate(wingBase[0] + dir[0] * len * 0.5, wingBase[1] + dir[1] * len * 0.5); ctx.rotate(a);
+    ctx.beginPath(); ctx.ellipse(0, 0, len * 0.5, wid, 0, 0, Math.PI * 2);
+    ctx.fillStyle = F.wings === 'fly' ? `rgba(200,210,220,${far ? 0.28 : 0.4})` : `rgba(235,240,255,${far ? 0.3 : 0.42})`;
+    ctx.fill(); ctx.lineWidth = 0.015; ctx.strokeStyle = 'rgba(40,40,50,0.6)'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-len * 0.45, 0); ctx.lineTo(len * 0.4, wid * 0.2); ctx.moveTo(-len * 0.1, 0); ctx.lineTo(len * 0.25, -wid * 0.6);
+    ctx.strokeStyle = 'rgba(40,40,50,0.35)'; ctx.stroke(); ctx.restore();
+  };
+  const flyWings = F.wings === 'bee' || F.wings === 'fly';
+  const wLen = F.wings === 'fly' ? 0.48 : 0.4;
+  if (flyWings) drawWing(118 - P.wing * 40 + flap, wLen, wLen * 0.26, true);
+
+  // Arms: far side first, from the lowest pair up.
+  const shoulder = (i, near) => at(0.03 + (near ? 0.02 : -0.03), tH * 0.82 - i * (F.segmented ? tH * 0.2 : 0.12));
+  const target = (i, near) => {
+    let h = (near ? P.nH : P.fH).slice();
+    if (P.flurry >= 0) {
+      const k = 0.5 + 0.5 * Math.sin(P.flurry * 0.9 + i * 1.9 + (near ? 0 : 3.1));
+      h = [lerp(0.08, reach, k), 0.04 - i * 0.05 + (near ? 0.04 : -0.02)];
+    } else if (i > 0) {
+      h = [h[0] - 0.06 * i + 0.05 * i * P.spread, h[1] - 0.1 * i - 0.12 * i * P.spread];
+    }
+    const s0 = shoulder(0, near);
+    return [s0[0] + h[0], s0[1] + h[1]];
+  };
+  const drawArm = (i, near) => {
+    const s = shoulder(i, near), k = i === 0 ? 1 : 0.85;
+    const [el, hand] = ik(s, target(i, near), F.upper * k, F.fore * k, -1);
+    const col = near ? (i === 0 ? colLimb : colLimb.map(v => v * 0.85)) : colFar;
+    const w = F.armW * (i === 0 ? 1 : 0.82);
+    const dir = [hand[0] - el[0], hand[1] - el[1]], dl = Math.hypot(dir[0], dir[1]) || 1; dir[0] /= dl; dir[1] /= dl;
+    if (F.hand === 'scythe' && i === 0) {
+      limb(ctx, [s, el], w, col, T);
+      // Raptorial forearm: a serrated blade that hooks back down at the tip.
+      const perp = [dir[1], -dir[0]];
+      const tip = [hand[0] + dir[0] * 0.1 + perp[0] * 0.14, hand[1] + dir[1] * 0.1 + perp[1] * 0.14];
+      ctx.beginPath(); ctx.moveTo(el[0] - perp[0] * w * 0.6, el[1] - perp[1] * w * 0.6);
+      ctx.lineTo(hand[0] - perp[0] * w * 0.5, hand[1] - perp[1] * w * 0.5);
+      ctx.quadraticCurveTo(hand[0] + dir[0] * 0.14, hand[1] + dir[1] * 0.14, tip[0], tip[1]);
+      ctx.lineTo(hand[0] + perp[0] * w * 0.7, hand[1] + perp[1] * w * 0.7);
+      ctx.lineTo(el[0] + perp[0] * w * 0.9, el[1] + perp[1] * w * 0.9); ctx.closePath();
+      ctx.fillStyle = rgba(near ? mix(colLimb, [0.85, 1, 0.7], 0.35) : colFar, T); ctx.fill();
+      ctx.lineWidth = 0.02; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      for (let j = 1; j < 4; j++) {
+        const p = lerp2(el, hand, j / 4);
+        ctx.beginPath(); ctx.moveTo(p[0] + perp[0] * w * 0.7, p[1] + perp[1] * w * 0.7); ctx.lineTo(p[0] + perp[0] * w * 1.6 - dir[0] * 0.02, p[1] + perp[1] * w * 1.6 - dir[1] * 0.02);
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.015; ctx.stroke();
+      }
+      return;
+    }
+    limb(ctx, [s, el, hand], w, col, T);
+    if (F.hand === 'claw') {
+      curve(ctx, hand, [hand[0] + dir[0] * 0.07, hand[1] + dir[1] * 0.07], [hand[0] + dir[0] * 0.08 - dir[1] * 0.04, hand[1] + dir[1] * 0.08 + dir[0] * 0.04], w * 0.5, col.map(v => v * 0.6), T);
+    } else {
+      const fc = [hand[0] + dir[0] * 0.02, hand[1] + dir[1] * 0.02];
+      blob(ctx, fc[0], fc[1], w * 1.05, w * 0.95, Math.atan2(dir[1], dir[0]) / DEG, col.map(v => Math.min(1, v * 1.1)), T);
+      ctx.beginPath(); ctx.moveTo(fc[0] + dir[0] * w * 0.8 - dir[1] * w * 0.5, fc[1] + dir[1] * w * 0.8 + dir[0] * w * 0.5);
+      ctx.lineTo(fc[0] + dir[0] * w * 1.7, fc[1] + dir[1] * w * 1.7);
+      ctx.lineTo(fc[0] + dir[0] * w * 0.8 + dir[1] * w * 0.3, fc[1] + dir[1] * w * 0.8 - dir[0] * w * 0.3);
+      ctx.fillStyle = rgba(col.map(v => v * 0.55), T); ctx.fill();
+    }
+  };
+  for (let i = F.arms - 1; i >= 0; i--) drawArm(i, false);
+
+  // Legs.
+  const drawLeg = (near) => {
+    const h = at(near ? 0.04 : -0.04, 0), foot = near ? P.nFoot : P.fFoot;
+    const ankleT = [foot[0], foot[1] + 0.07];
+    const [knee, ankle] = ik(h, ankleT, F.legLen * 0.52, F.legLen * 0.52, 1);
+    const col = near ? colLimb : colFar;
+    limb(ctx, [h, knee, ankle], F.legW, col, T);
+    limb(ctx, [ankle, [ankle[0] + 0.1, foot[1] + 0.012], [ankle[0] + 0.16, foot[1] + 0.02]], F.legW * 0.62, col.map(v => v * 0.85), T);
+    if (F.spiky) {
+      for (let j = 1; j < 3; j++) {
+        const p = lerp2(knee, ankle, j / 3);
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] - 0.06, p[1] + 0.02); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.016; ctx.stroke();
+      }
+    }
+  };
+  drawLeg(false);
+
+  // Abdomen / tail.
+  if (F.segmented) {
+    for (let k = 3; k >= 0; k--) {
+      const c = [hip[0] - 0.22 - k * 0.17, hip[1] - 0.05 - k * 0.12];
+      // Keep the tail on or above the floor whatever the body's rotation.
+      const sr = Math.sin(P.rot * DEG), cr = Math.cos(P.rot * DEG), wy = P.oy + (c[0] * sr + c[1] * cr) * F.scale;
+      if (wy < 0.08) { const dl = (0.08 - wy) / F.scale; c[0] += sr * dl; c[1] += cr * dl; }
+      blob(ctx, c[0], c[1], 0.14 - k * 0.015, 0.11 - k * 0.012, -P.lean - 20 - k * 10, k % 2 ? d.body : mix(d.body, d.accent, 0.3), T);
+    }
+  } else if (F.abd) {
+    const rot = -P.lean * 0.4 + F.abdHang;
+    const r = rot * DEG, ax = [Math.cos(r), Math.sin(r)];
+    const c = at(-F.abd[0] * 0.42 - 0.02, 0.04);
+    if (F.stinger) {
+      const b0 = [c[0] - ax[0] * F.abd[0] * 0.48, c[1] - ax[1] * F.abd[0] * 0.48];
+      ctx.beginPath(); ctx.moveTo(b0[0] + ax[1] * 0.04, b0[1] - ax[0] * 0.04); ctx.lineTo(b0[0] - ax[0] * 0.14, b0[1] - ax[1] * 0.14); ctx.lineTo(b0[0] - ax[1] * 0.04, b0[1] + ax[0] * 0.04);
+      ctx.fillStyle = rgba([0.12, 0.1, 0.08], T); ctx.fill();
+    }
+    blob(ctx, c[0], c[1], F.abd[0] / 2, F.abd[1] / 2, rot, colAbd, T);
+    if (F.stripes) {
+      ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(r);
+      ctx.beginPath(); ctx.ellipse(0, 0, F.abd[0] / 2, F.abd[1] / 2, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = rgba([0.12, 0.09, 0.06], T);
+      for (let s = -1; s <= 1; s++) ctx.fillRect(s * F.abd[0] * 0.28 - 0.035, -1, 0.07, 2);
       ctx.restore();
-    });
+    }
+    if (F.mark) {
+      ctx.save(); ctx.translate(c[0], c[1] + 0.02); ctx.rotate(r);
+      ctx.fillStyle = rgba([0.85, 0.1, 0.08], T);
+      ctx.beginPath(); ctx.moveTo(-0.08, 0.07); ctx.lineTo(0.08, 0.07); ctx.lineTo(0, 0); ctx.lineTo(0.08, -0.07); ctx.lineTo(-0.08, -0.07); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
   }
-  // Body segments.
-  for (const sgm of rig.segs) {
-    ctx.beginPath(); ctx.ellipse(sgm.x, sgm.y, sgm.w / 2, sgm.h / 2, 0, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(sgm.color, tint); ctx.fill(); ctx.strokeStyle = outline; ctx.stroke();
-    ellipse(ctx, sgm.x - sgm.w * 0.08, sgm.y + sgm.h * 0.18, sgm.w * 0.5, sgm.h * 0.28, 'rgba(255,255,255,0.13)');
+
+  drawLeg(true);
+
+  // Thorax.
+  if (F.segmented) {
+    for (let k = 0; k < F.segmented; k++) {
+      const c = at(0, tH * (k + 0.5) / F.segmented);
+      blob(ctx, c[0], c[1], F.torso[0] / 2, tH / F.segmented * 0.68, -P.lean, k % 2 ? d.body : mix(d.body, d.accent, 0.3), T);
+    }
+  } else if (F.shield) {
+    const pts = [at(-0.26, tH * 0.95), at(0.16, tH * 0.98), at(0.26, tH * 0.55), at(0.02, -0.08), at(-0.32, tH * 0.4)];
+    strokePath(ctx, pts); ctx.closePath();
+    const c = at(-0.02, tH * 0.5);
+    ctx.save(); ctx.translate(c[0], c[1]); const g = shadeFill(ctx, d.body, T, 0.3, 0.35); ctx.restore();
+    ctx.fillStyle = rgba(d.body, T); ctx.fill(); ctx.lineWidth = 0.022; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    const sc = at(-0.03, tH * 0.72);
+    ctx.beginPath(); ctx.moveTo(sc[0], sc[1]); const tip = at(0.02, 0); ctx.lineTo(tip[0], tip[1]); ctx.strokeStyle = 'rgba(16,10,6,0.45)'; ctx.stroke();
+    blob(ctx, sc[0] - 0.05, sc[1] + 0.02, 0.07, 0.035, 20, mix(d.body, [1, 1, 1], 0.35), T);
+    void g;
+  } else {
+    const c = at(0, tH * 0.5);
+    blob(ctx, c[0], c[1], F.torso[0] / 2, tH / 2, -P.lean, d.body, T);
+    if (F.fuzzy) blob(ctx, c[0] - 0.02, c[1] + tH * 0.2, F.torso[0] * 0.38, tH * 0.2, -P.lean, mix(d.body, [1, 0.95, 0.7], 0.3), T);
   }
+
+  // Shell / folded wings over the back.
+  if (F.wings === 'shell') {
+    const c = at(-F.torso[0] * 0.32, tH * 0.38);
+    blob(ctx, c[0], c[1], tH * 0.62, F.torso[0] * 0.3, 90 - P.lean + 6, F.shellColor || mix(d.body, [1, 1, 1], 0.12), T);
+    const s1 = at(-F.torso[0] * 0.32, tH * 0.92), s2 = at(-F.torso[0] * 0.32, -tH * 0.2);
+    ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.strokeStyle = 'rgba(16,10,6,0.4)'; ctx.lineWidth = 0.015; ctx.stroke();
+  } else if (F.wings === 'mantis' && !opts.silhouette) {
+    const c = at(-0.12, tH * 0.2);
+    ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate((90 - P.lean + 12) * DEG);
+    ctx.beginPath(); ctx.ellipse(0, 0, tH * 0.75, 0.075, 0, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(mix(d.body, [0.9, 1, 0.8], 0.4), T, 0.75); ctx.fill(); ctx.lineWidth = 0.015; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    ctx.restore();
+  }
+  if (flyWings) drawWing(132 - P.wing * 45 - flap, wLen, wLen * 0.26, false);
+
+  // Antennae (behind the head).
+  if (F.antenna > 0) {
+    const sway = Math.sin(time * 3 + (f.isPlayer ? 0 : 2)) * 0.03;
+    for (let k = 0; k < 2; k++) {
+      const b = hp(-0.02 + k * 0.05, F.head[1] * 0.36);
+      const a = F.antenna;
+      curve(ctx, b, hp(-0.06 + k * 0.05, F.head[1] * 0.36 + a * 0.85), hp(0.22 * a + sway + k * 0.05, F.head[1] * 0.36 + a * (0.95 - k * 0.1)), 0.02, k ? colHead : colHead.map(v => v * 0.7), T);
+    }
+  }
+
   // Head.
-  ctx.save(); ctx.translate(rig.headX, rig.headY); ctx.rotate(headTilt * D);
-  ctx.beginPath(); ctx.ellipse(0, 0, seg[0] * 0.425, seg[1] * 0.425, 0, 0, Math.PI * 2);
-  ctx.fillStyle = rgba(mix(d.body, d.accent, 0.45), tint); ctx.fill(); ctx.strokeStyle = outline; ctx.stroke();
-  ellipse(ctx, seg[0] * 0.2, seg[1] * 0.12, seg[1] * 0.24, seg[1] * 0.24, rgba([0.08, 0.08, 0.1], tint));
-  ellipse(ctx, seg[0] * 0.23, seg[1] * 0.16, seg[1] * 0.08, seg[1] * 0.08, 'rgba(255,255,255,0.7)');
-  ctx.save(); ctx.translate(seg[0] * 0.3, -seg[1] * 0.1); ctx.rotate(55 * D);
-  ctx.fillStyle = rgba(d.accent, tint); ctx.fillRect(-0.03, -seg[1] * 0.45, 0.06, seg[1] * 0.45); ctx.restore();
-  if (d.horn > 0) {
-    ctx.save(); ctx.translate(seg[0] * 0.25, seg[1] * 0.3); ctx.rotate(150 * D);
-    ctx.fillStyle = rgba(d.accent, tint); ctx.beginPath(); ctx.moveTo(-0.045, 0); ctx.lineTo(0.045, 0); ctx.lineTo(0, -d.horn); ctx.closePath(); ctx.fill(); ctx.restore();
+  if (F.headShape === 'tri') {
+    const pts = [hp(-F.head[0] * 0.5, F.head[1] * 0.38), hp(F.head[0] * 0.5, F.head[1] * 0.45), hp(F.head[0] * 0.18, -F.head[1] * 0.6)];
+    strokePath(ctx, pts); ctx.closePath(); ctx.fillStyle = rgba(colHead, T); ctx.fill(); ctx.lineWidth = 0.022; ctx.strokeStyle = OUTLINE; ctx.stroke();
+  } else {
+    blob(ctx, headC[0], headC[1], F.head[0] / 2, F.head[1] / 2, -(P.lean + P.head), colHead, T);
   }
-  ctx.restore();
-  // Wings.
-  if (d.wings) {
-    const flap = 0.55 + 0.45 * Math.sin(time * 55);
-    const wc = (opts && opts.silhouette) ? 'rgba(20,20,20,0.5)' : 'rgba(235,245,255,0.5)';
-    ctx.save(); ctx.translate(rig.backX + rig.spacing * 0.6, rig.bodyY + seg[1] * 0.55); ctx.rotate(25 * D);
-    ellipse(ctx, 0, 0, seg[0] * 1.5, seg[1] * 0.7 * flap, wc); ctx.restore();
-    ctx.save(); ctx.translate(rig.backX + rig.spacing * 0.2, rig.bodyY + seg[1] * 0.5); ctx.rotate(40 * D);
-    ellipse(ctx, 0, 0, seg[0] * 1.5 * 0.85, seg[1] * 0.6 * (1.1 - flap), wc); ctx.restore();
+  // Horn.
+  if (F.horn > 0) {
+    const b1 = hp(F.head[0] * 0.15, F.head[1] * 0.3), b2 = hp(F.head[0] * 0.42, F.head[1] * 0.05);
+    const tip = hp(F.head[0] * 0.3, F.head[1] * 0.45 + F.horn), c1 = hp(F.head[0] * 0.75, F.head[1] * 0.4 + F.horn * 0.3);
+    ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.quadraticCurveTo(c1[0] - 0.08, c1[1], tip[0], tip[1]); ctx.quadraticCurveTo(c1[0] + 0.02, c1[1] - 0.12, b2[0], b2[1]); ctx.closePath();
+    ctx.fillStyle = rgba(d.accent.map(v => v * 1.6 + 0.1), T); ctx.fill(); ctx.lineWidth = 0.02; ctx.strokeStyle = OUTLINE; ctx.stroke();
+  }
+  // Eyes.
+  if (!opts.silhouette) {
+    if (F.eyes === 'compound') {
+      const e = F.headShape === 'tri' ? hp(F.head[0] * 0.3, F.head[1] * 0.3) : hp(F.head[0] * 0.14, F.head[1] * 0.1);
+      blob(ctx, e[0], e[1], F.eye, F.eye * 1.15, -(P.lean + P.head), F.eyeColor, T);
+      ellipse(ctx, e[0] - F.eye * 0.3, e[1] + F.eye * 0.4, F.eye * 0.5, F.eye * 0.4, 'rgba(255,255,255,0.55)');
+    } else if (F.eyes === 'spider') {
+      [[0.12, 0.1], [0.17, 0.05], [0.09, 0.02], [0.15, -0.02]].forEach(([a, b], i) => {
+        const e = hp(a, b); ellipse(ctx, e[0], e[1], i < 2 ? 0.05 : 0.035, i < 2 ? 0.05 : 0.035, rgba([0.9, 0.12, 0.1], T));
+        ellipse(ctx, e[0] - 0.007, e[1] + 0.008, 0.014, 0.014, 'rgba(255,255,255,0.7)');
+      });
+    } else if (F.eye > 0) {
+      const e = hp(F.head[0] * 0.2, F.head[1] * 0.08);
+      ellipse(ctx, e[0], e[1], F.eye * 2.2, F.eye * 1.6, 'rgba(250,240,210,0.95)');
+      ellipse(ctx, e[0] + F.eye * 0.3, e[1], F.eye * 1.1, F.eye * 1.3, 'rgba(15,12,10,1)');
+      const b1 = hp(F.head[0] * 0.02, F.head[1] * 0.3), b2 = hp(F.head[0] * 0.36, F.head[1] * 0.14);
+      ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.lineCap = 'round'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.035; ctx.stroke();
+    }
+  }
+  // Mandibles / fangs.
+  if (F.mandible > 0) {
+    const open = 0.2 + P.mouth * 0.8, m = F.mandible;
+    const b = hp(F.head[0] * 0.38, -F.head[1] * 0.18);
+    curve(ctx, b, hp(F.head[0] * 0.38 + m * 0.8, -F.head[1] * 0.18 + m * 0.25 * open), hp(F.head[0] * 0.38 + m * 0.95, -F.head[1] * 0.18 - m * 0.2), 0.03, F.jaw || d.accent.map(v => v * 0.7), T);
+    curve(ctx, b, hp(F.head[0] * 0.38 + m * 0.7, -F.head[1] * 0.18 - m * 0.6 * open), hp(F.head[0] * 0.38 + m * 0.9, -F.head[1] * 0.18 - m * 0.2 - m * 0.2 * open), 0.028, (F.jaw || d.accent).map(v => v * 0.5), T);
+  }
+  if (F.fangs) {
+    const b = hp(F.head[0] * 0.3, -F.head[1] * 0.3);
+    curve(ctx, b, hp(F.head[0] * 0.38, -F.head[1] * 0.55), hp(F.head[0] * 0.3, -F.head[1] * 0.75 - P.mouth * 0.04), 0.035, [0.15, 0.1, 0.12], T);
+  }
+
+  // Near arms on top.
+  for (let i = F.arms - 1; i >= 0; i--) drawArm(i, true);
+
+  // Charge glow at the hands.
+  if (P.glow && P.glowAt === 'hands') {
+    const h = target(0, true), g = ctx.createRadialGradient(h[0], h[1], 0, h[0], h[1], 0.35);
+    g.addColorStop(0, rgba(P.glow, null, 0.95 * P.glowK)); g.addColorStop(1, rgba(P.glow, null, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h[0], h[1], 0.35, 0, Math.PI * 2); ctx.fill();
+  }
+  // Guard shield.
+  if (P.shield && !opts.ghost && !opts.silhouette) {
+    const c = at(0.2, tH * 0.55), k = f.state === S.Blockstun ? 0.75 : 0.35;
+    ctx.beginPath(); ctx.arc(c[0], c[1], 0.62, -1.2, 1.25);
+    ctx.strokeStyle = `rgba(150,205,255,${k})`; ctx.lineWidth = 0.05; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.strokeStyle = `rgba(150,205,255,${k * 0.35})`; ctx.lineWidth = 0.14; ctx.stroke();
   }
   ctx.restore();
 }
 
-// Stage (mirrors StageBuilder.cs, drawn in world space).
-function drawStage(ctx) {
-  // Sky in screen space.
+// ---------- Stage: a garden floor at golden hour ----------
+function hash(i) { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); }
+function layerTx(ctx, par) { ctx.setTransform(DPR * cam.ppu, 0, 0, -DPR * cam.ppu, DPR * (W / 2 - cam.x * par * cam.ppu + cam.sx * par), DPR * (GROUND + cam.sy * par)); }
+function drawStage(ctx, time) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const g = ctx.createLinearGradient(0, 0, 0, GROUND);
-  g.addColorStop(0, '#2d4a3a'); g.addColorStop(0.55, '#5c8a68'); g.addColorStop(1, '#8fbf8f');
+  g.addColorStop(0, '#22304a'); g.addColorStop(0.45, '#6d5a6e'); g.addColorStop(0.8, '#e08a52'); g.addColorStop(1, '#f6c46a');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND + 2);
-  // Far leaves with a little parallax.
-  ctx.save();
-  ctx.setTransform(DPR * cam.ppu, 0, 0, -DPR * cam.ppu, DPR * (W / 2 - cam.x * 0.6 * cam.ppu), DPR * GROUND);
-  for (let i = 0; i < 7; i++) {
-    const x = -9 + i * 3, s = 3.2 + (i % 3) * 0.9;
-    ellipse(ctx, x, 0.4 + (i % 2) * 0.5 + 0.9, s, s * 1.3, `rgba(${Math.round((0.28 + (i % 2) * 0.05) * 255)},${Math.round(0.5 * 255)},${Math.round(0.34 * 255)},0.85)`);
-    ctx.fillStyle = 'rgba(30,60,40,0.35)'; ctx.fillRect(x - 0.03, -0.2, 0.06, 0.4 + (i % 2) * 0.5 + 0.9);
-  }
-  ctx.restore();
-  cam.worldTx(ctx);
-  // Soil.
-  ctx.fillStyle = '#6b4d33'; ctx.fillRect(-20, -6, 40, 6);
-  ctx.fillStyle = '#4d7f3d'; ctx.fillRect(-20, -0.12, 40, 0.12);
-  // Grass and pebbles in a fixed pattern.
+  // Low sun.
+  const sx = W * 0.5 - cam.x * cam.ppu * 0.08, sy = GROUND * 0.86;
+  const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, W * 0.45);
+  sg.addColorStop(0, 'rgba(255,236,170,0.9)'); sg.addColorStop(0.15, 'rgba(255,214,140,0.5)'); sg.addColorStop(1, 'rgba(255,190,120,0)');
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, W, GROUND);
+  // Far grass stalks (slow parallax).
+  layerTx(ctx, 0.3);
   for (let i = 0; i < 26; i++) {
-    const x = -12 + i * 0.95 + ((i * 37) % 10) * 0.03, h = 0.35 + ((i * 53) % 7) * 0.09, rot = -12 + ((i * 29) % 9) * 3;
-    ctx.save(); ctx.translate(x, 0); ctx.rotate(rot * Math.PI / 180);
-    ctx.fillStyle = '#457f45'; ctx.beginPath(); ctx.moveTo(-0.05, 0); ctx.lineTo(0.05, 0); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    if (i % 4 === 0) ellipse(ctx, x + 0.4, -0.3 - (i % 3) * 0.25, 0.3, 0.18, '#85694f');
+    const x = -16 + i * 1.3 + hash(i) * 0.8, h = 2.6 + hash(i + 40) * 3.4, lean = (hash(i + 9) - 0.5) * 0.8;
+    ctx.beginPath(); ctx.moveTo(x - 0.09, 0); ctx.quadraticCurveTo(x + lean * 0.5, h * 0.6, x + lean, h); ctx.quadraticCurveTo(x + lean * 0.5 + 0.06, h * 0.6, x + 0.09, 0);
+    ctx.fillStyle = 'rgba(52,62,70,0.55)'; ctx.fill();
   }
-  // Twig walls.
-  ctx.fillStyle = '#5a3d26';
-  ctx.fillRect(-STAGE_HALF - 0.75 - 0.08, 0, 0.16, 1.6);
-  ctx.fillRect(STAGE_HALF + 0.75 - 0.08, 0, 0.16, 1.6);
-  ellipse(ctx, -STAGE_HALF - 0.75 + 0.12, 1.2, 0.28, 0.12, '#4f8a43');
-  ellipse(ctx, STAGE_HALF + 0.75 - 0.12, 1.3, 0.28, 0.12, '#4f8a43');
+  // Mid layer: mushrooms and big leaves.
+  layerTx(ctx, 0.6);
+  [[-7.5, 2.6, 1.4], [6.8, 3.2, 1.7], [-3.4, 1.4, 0.8], [11, 2.2, 1.2]].forEach(([x, h, r]) => {
+    ctx.fillStyle = '#4a3a3c'; ctx.fillRect(x - r * 0.16, 0, r * 0.32, h);
+    ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.55, 0, 0, Math.PI); ctx.fillStyle = '#8a3b2e'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.12, 0, 0, Math.PI * 2); ctx.fillStyle = '#5a2a22'; ctx.fill();
+    for (let k = 0; k < 4; k++) ellipse(ctx, x - r * 0.6 + k * r * 0.4, h + r * (0.25 + 0.1 * (k % 2)), r * 0.16, r * 0.1, 'rgba(240,220,190,0.75)');
+  });
+  for (let i = 0; i < 6; i++) {
+    const x = -10 + i * 4.2 + hash(i + 3), s = 1.2 + hash(i + 7);
+    ctx.save(); ctx.translate(x, 0); ctx.rotate((hash(i + 1) - 0.5) * 0.6);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 0.7, s * 0.9, 0, s * 2); ctx.quadraticCurveTo(-s * 0.7, s * 0.9, 0, 0);
+    ctx.fillStyle = 'rgba(58,86,52,0.85)'; ctx.fill(); ctx.restore();
+  }
+  // Fireflies.
+  for (let i = 0; i < 12; i++) {
+    const x = -8 + hash(i + 50) * 16 + Math.sin(time * 0.6 + i) * 0.4, y = 1 + hash(i + 60) * 3 + Math.sin(time * 0.9 + i * 2) * 0.25;
+    const a = 0.35 + 0.35 * Math.sin(time * 3 + i * 1.7);
+    ellipse(ctx, x, y, 0.16, 0.16, `rgba(255,230,120,${a * 0.3})`); ellipse(ctx, x, y, 0.05, 0.05, `rgba(255,245,180,${a})`);
+  }
+  // Fighting floor: a flat stone slab in the soil.
+  cam.worldTx(ctx);
+  ctx.fillStyle = '#4a3324'; ctx.fillRect(-25, -8, 50, 8);
+  ctx.fillStyle = '#7c6a58'; ctx.fillRect(-STAGE_HALF - 1.1, -0.28, (STAGE_HALF + 1.1) * 2, 0.28);
+  ctx.fillStyle = '#9a8670'; ctx.fillRect(-STAGE_HALF - 1.1, -0.05, (STAGE_HALF + 1.1) * 2, 0.05);
+  for (let i = 0; i < 9; i++) { const x = -STAGE_HALF - 0.6 + i * 0.95; ctx.fillStyle = 'rgba(40,28,20,0.35)'; ctx.fillRect(x, -0.26, 0.02, 0.2); }
+  for (let i = 0; i < 30; i++) {
+    const x = -14 + i * 0.95 + hash(i + 80) * 0.3;
+    if (Math.abs(x) < STAGE_HALF + 1.1) continue;
+    const h = 0.4 + hash(i + 90) * 0.6;
+    ctx.beginPath(); ctx.moveTo(x - 0.05, 0); ctx.lineTo(x + 0.05, 0); ctx.lineTo(x + (hash(i) - 0.5) * 0.3, h); ctx.closePath();
+    ctx.fillStyle = '#4f7a3c'; ctx.fill();
+  }
+  for (let i = 0; i < 10; i++) ellipse(ctx, -12 + i * 2.6 + hash(i + 20), -0.6 - hash(i + 30) * 1.2, 0.3, 0.16, 'rgba(120,96,74,0.8)');
+  // Walls: two twig posts.
+  for (const sgn of [-1, 1]) {
+    const x = sgn * (STAGE_HALF + 0.75);
+    ctx.fillStyle = '#4d3423'; ctx.fillRect(x - 0.09, -0.2, 0.18, 2.1);
+    ctx.fillStyle = '#6a4a32'; ctx.fillRect(x - 0.09, -0.2, 0.06, 2.1);
+    ellipse(ctx, x - sgn * 0.18, 1.6, 0.34, 0.13, '#5d8b45');
+  }
+}
+function drawForeground(ctx) {
+  layerTx(ctx, 1.35);
+  for (let i = 0; i < 16; i++) {
+    const x = -12 + i * 1.6 + hash(i + 100), h = 0.5 + hash(i + 110) * 0.5;
+    ctx.beginPath(); ctx.moveTo(x - 0.12, -2.5); ctx.quadraticCurveTo(x, -1.2, x + (hash(i + 5) - 0.5) * 0.6, -1.15 + h);
+    ctx.quadraticCurveTo(x + 0.05, -1.2, x + 0.12, -2.5); ctx.fillStyle = 'rgba(20,30,18,0.9)'; ctx.fill();
+  }
 }
 
 function drawProjectiles(ctx, time) {
@@ -999,6 +1412,7 @@ function drawProjectiles(ctx, time) {
 }
 
 function drawFx(ctx) {
+  for (const d of fx.dusts) { const k = d.t / d.life; ellipse(ctx, d.x, Math.max(0.02, d.y), d.s * (1 + k), d.s * (1 + k) * 0.75, `rgba(196,170,140,${0.55 * (1 - k)})`); }
   for (const s of fx.sparks) {
     const k = s.t / 0.26, r = s.size * (0.25 + k * 0.5), a = 1 - k;
     ctx.strokeStyle = rgba(s.color, null, a); ctx.lineWidth = 0.06 * (1 - k) + 0.01;
@@ -1013,7 +1427,9 @@ function drawFx(ctx) {
 
 // ---------- HUD ----------
 const hud = {
-  bannerText: '', bannerStart: 0, bannerDur: 0, combos: [null, null],
+  bannerText: '', bannerStart: 0, bannerDur: 0, combos: [null, null], calls: [], superText: '', superStart: 0, superFighter: null, flash: 0,
+  callout(f, text) { this.calls.push({ f, text, start: now() }); },
+  superCall(f, text) { this.superText = text; this.superStart = now(); this.superFighter = f; },
   banner(text, dur) { this.bannerText = text; this.bannerStart = now(); this.bannerDur = dur; },
   combo(isPlayer, hits) { this.combos[isPlayer ? 0 : 1] = { hits, until: now() + 1.1, start: now() }; },
 };
@@ -1058,6 +1474,30 @@ function drawHud(ctx, dt) {
     ctx.font = `700 13px ${FONT_U}`; ctx.fillStyle = '#efe8d6'; ctx.fillText('HITS', 0, 22);
     ctx.restore();
   });
+  // Special-move callouts above the fighter.
+  for (let i = hud.calls.length - 1; i >= 0; i--) {
+    const c = hud.calls[i], k = (t - c.start) / 0.9;
+    if (k > 1) { hud.calls.splice(i, 1); continue; }
+    const [sx, sy] = cam.toScreen(c.f.x, 2.05 * c.f.data.form.scale + k * 0.25);
+    ctx.globalAlpha = 1 - k * k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `15px ${FONT_D}`; ctx.lineWidth = 4; ctx.strokeStyle = '#1a1206'; ctx.strokeText(c.text.toUpperCase(), sx, sy);
+    ctx.fillStyle = c.f.isPlayer ? '#9cf0b0' : '#ffb4a0'; ctx.fillText(c.text.toUpperCase(), sx, sy); ctx.globalAlpha = 1;
+  }
+  // Super cinematic band.
+  const st = t - hud.superStart;
+  if (hud.superText && st < 0.85) {
+    const inK = clamp(st / 0.12, 0, 1), outK = clamp((0.85 - st) / 0.15, 0, 1), y = H * 0.3;
+    ctx.globalAlpha = outK;
+    ctx.fillStyle = 'rgba(40,10,55,0.85)'; ctx.fillRect(0, y - 26 * inK, W, 52 * inK);
+    ctx.fillStyle = '#c062e0'; ctx.fillRect(0, y - 26 * inK, W, 3); ctx.fillRect(0, y + 26 * inK - 3, W, 3);
+    const off = (1 - inK) * W * (hud.superFighter && hud.superFighter.isPlayer ? -1 : 1);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `${Math.min(30, W / (hud.superText.length * 0.62 + 1))}px ${FONT_D}`; ctx.fillStyle = '#f5d9ff';
+    ctx.fillText(hud.superText.toUpperCase(), W / 2 + off, y + 1);
+    ctx.font = `700 11px ${FONT_U}`; ctx.fillStyle = '#e8b6ff'; ctx.fillText('SUPER', W / 2 + off, y - 17);
+    ctx.globalAlpha = 1;
+  }
+  if (hud.flash > 0) { ctx.fillStyle = `rgba(255,250,235,${hud.flash * 0.7})`; ctx.fillRect(0, 0, W, H); hud.flash = Math.max(0, hud.flash - dt * 3); }
   // Banner.
   const bt = t - hud.bannerStart;
   if (hud.bannerText && bt < hud.bannerDur) {
@@ -1135,18 +1575,27 @@ function drawMeter(ctx, f, x, y, w, right) {
 function renderFight(dt, time) {
   const ctx = fctx;
   cam.update(dt);
-  drawStage(ctx);
+  drawStage(ctx, time);
   if (fight.player) {
+    if (fight.freeze > 0) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = `rgba(14,4,24,${0.6 * clamp(fight.freeze / 8, 0, 1)})`; ctx.fillRect(0, 0, W, H); }
     // CPU first so the player draws on top (same as the Unity sorting).
     for (const f of [fight.cpu, fight.player]) {
+      const dashing = f.state === S.Attack && f.move && f.move.lunge > 3 && f.frame < f.effStartup + f.move.active;
+      if (dashing && dt > 0) { f.trail.push(f.x); if (f.trail.length > 4) f.trail.shift(); } else if (f.trail.length) f.trail.shift();
+      f.trail.forEach((x, j) => {
+        cam.worldTx(ctx); ctx.translate(x, 0); ctx.globalAlpha = 0.12 + j * 0.06;
+        drawBug(ctx, f, time, { ghost: f.isPlayer ? [0.6, 1.4, 0.9] : [1.5, 0.7, 0.6], noShadow: true });
+        ctx.globalAlpha = 1;
+      });
       cam.worldTx(ctx); ctx.translate(f.x, 0);
       drawBug(ctx, f, time);
-      if (f.flash > 0) f.flash--;
+      if (f.flash > 0 && dt > 0) f.flash--;
     }
     cam.worldTx(ctx);
     drawProjectiles(ctx, time);
     drawFx(ctx);
   }
+  drawForeground(ctx);
   drawHud(ctx, dt);
 }
 
@@ -1326,14 +1775,15 @@ function renderRoster() {
   });
   if (!Progress.unlocked(chosen)) chosen = ROSTER[0];
 }
-function drawPortrait(cv, b, silhouette) {
-  const w = 64, h = 48; cv.width = w * DPR; cv.height = h * DPR;
+function drawPortrait(cv, b, silhouette, w, h, facing, time, state) {
+  w = w || 56; h = h || 72;
+  if (cv.width !== Math.round(w * DPR)) { cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR); }
   const ctx = cv.getContext('2d');
-  const span = (Math.max(2, b.segs) - 1) * b.segSize[0] * 0.78 + b.segSize[0] * 1.6;
-  const ppu = Math.min(w / (span + 0.3), h / (b.hover + LEG_LENGTH + b.segSize[1] * 1.6 + 0.3));
-  ctx.setTransform(DPR * ppu, 0, 0, -DPR * ppu, DPR * w / 2, DPR * (h - 4));
-  const f = { data: b, rig: buildRig(b), facing: 1, state: S.Idle, frame: 0, poisonFrames: 0, slowFrames: 0, flash: 0 };
-  drawBug(ctx, f, 0, { silhouette, noShadow: false });
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  const ppu = Math.min(h / 2.25, w / 1.6);
+  ctx.setTransform(DPR * ppu, 0, 0, -DPR * ppu, DPR * (w / 2 - (facing || 1) * 0.1 * ppu), DPR * (h - 5));
+  const f = { data: b, facing: facing || 1, state: state || S.Idle, frame: 0, poisonFrames: 0, slowFrames: 0, flash: 0, isPlayer: (facing || 1) > 0 };
+  drawBug(ctx, f, time || 0, { silhouette });
 }
 document.getElementById('fightBtn').addEventListener('click', () => {
   sfx.init();
@@ -1359,11 +1809,30 @@ function setPaused(v) {
 document.addEventListener('visibilitychange', () => { if (document.hidden && fight.phase !== Phase.Inactive && fight.phase !== Phase.MatchEnd) setPaused(true); });
 
 function showSelect() { resultEl.hidden = true; pauseEl.hidden = true; pauseBtn.hidden = true; selectEl.hidden = false; renderRoster(); }
+const vsEl = document.getElementById('vs');
+let vsTimer = 0;
 function beginMatch() {
   selectEl.hidden = true; resultEl.hidden = true;
+  document.getElementById('vsPName').textContent = chosen.name.toUpperCase();
+  document.getElementById('vsCName').textContent = lastCpu.name.toUpperCase();
+  document.getElementById('vsTag').textContent = `${chosen.tagline} vs ${lastCpu.tagline.toLowerCase()}`;
+  vsEl.hidden = false;
+  clearTimeout(vsTimer);
+  vsTimer = setTimeout(startFromVs, DEMO_MODE ? 300 : 1900);
+}
+function startFromVs() {
+  if (vsEl.hidden) return;
+  clearTimeout(vsTimer); vsEl.hidden = true;
   fight.startMatch(chosen, lastCpu);
   input.bind(fight.player);
   pauseBtn.hidden = false;
+}
+vsEl.addEventListener('click', startFromVs);
+function drawVs(time) {
+  const p = document.getElementById('vsP'), c = document.getElementById('vsC');
+  const r = p.getBoundingClientRect(); if (r.width < 2) return;
+  drawPortrait(p, chosen, false, r.width, r.height, 1, time);
+  drawPortrait(c, lastCpu, false, r.width, r.height, -1, time);
 }
 fight.onMatchEnd = won => {
   pauseBtn.hidden = true;
@@ -1398,7 +1867,7 @@ let last = performance.now(), acc = 0;
 function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
   if (!paused) {
-    acc += dt;
+    acc += dt * (now() < fight.slowUntil ? 0.3 : 1);
     let steps = 0;
     while (acc >= SIM_DT && steps < 6) { fight.step(); acc -= SIM_DT; steps++; }
     if (steps === 6) acc = 0;
@@ -1408,6 +1877,7 @@ function frame(t) {
   renderFight(paused ? 0 : dt, time);
   renderZone();
   updateCards();
+  if (!vsEl.hidden) drawVs(time);
   requestAnimationFrame(frame);
 }
 
