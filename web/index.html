@@ -2,151 +2,184 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
-/* Layout: portrait phone frame. Top 58% is the arena canvas, bottom 42% the control pad. Single dark "garden at dusk" look. */
+/* Layout: portrait phone frame. Arena canvas on top (58%), control pad below (42%); menus are full-frame overlays.
+   Deliberately single-theme: a bold, saturated arcade look with thick ink outlines. */
 :root {
-  --night: #0e1411;
-  --panel: #161d19;
-  --cell: #212b25;
-  --cell-hi: #2c3a31;
-  --bone: #efe8d6;
-  --mute: #8f9d92;
-  --leaf: #8fd36a;
-  --amber: #f2b33d;
-  --venom: #c062e0;
-  --punch: #b04f1c;
-  --kick: #2a65a0;
-  --block: #4d5761;
-  --danger: #e4573f;
-  --display: "Bowlby One", Impact, "Arial Black", sans-serif;
+  --ink: #0a0a12;
+  --navy: #0f1d48;
+  --deep: #0b1538;
+  --blue: #2f7bff;
+  --gold: #ffc914;
+  --green: #38d64f;
+  --red: #ff3b4e;
+  --purple: #a845ff;
+  --mute: #b9c6ec;
+  --display: "Lilita One", "Arial Black", Impact, sans-serif;
   --ui: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --o: 0 3px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 2px 2px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink);
   color-scheme: dark;
 }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
-  background: var(--night);
-  color: var(--bone);
-  font-family: var(--ui);
-  overflow: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
+  background: #050814; color: #fff; font-family: var(--ui); overflow: hidden;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
-#app {
-  position: relative;
-  height: 100%;
-  max-width: 520px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  touch-action: none;
-  background: var(--panel);
-  overflow: hidden;
-}
+#app { position: relative; height: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; touch-action: none; background: var(--navy); overflow: hidden; }
 #arena { position: relative; flex: 58 1 0; min-height: 0; }
 #fight { display: block; width: 100%; height: 100%; }
+button { font-family: var(--display); }
 #pauseBtn {
-  position: absolute; left: 50%; transform: translateX(-50%);
-  top: 64px; width: 40px; height: 28px; border-radius: 6px;
-  border: 1px solid rgba(239,232,214,.25); background: rgba(14,20,17,.55);
-  color: var(--bone); font: 700 14px var(--ui); letter-spacing: .1em; cursor: pointer;
+  position: absolute; left: 50%; transform: translateX(-50%); top: 58px; width: 44px; height: 30px; border-radius: 9px;
+  border: 3px solid var(--ink); background: #26355f; color: #fff; font: 400 15px var(--display); cursor: pointer; box-shadow: 0 3px 0 var(--ink);
 }
 #pad {
-  flex: 42 1 0; min-height: 0;
-  display: grid; grid-template-columns: 57fr 40fr; gap: 8px;
+  flex: 42 1 0; min-height: 0; display: grid; grid-template-columns: 57fr 40fr; gap: 8px;
   padding-block: 8px; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px));
-  background: var(--panel);
-  border-top: 2px solid #26332b;
+  background: linear-gradient(#14245a, #0b1538); border-top: 3px solid var(--ink);
 }
 #left { display: grid; grid-template-rows: auto 1fr; gap: 8px; min-width: 0; min-height: 0; }
 #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .card {
-  min-width: 0; padding: 7px 6px; border-radius: 8px; border: 1px solid transparent;
-  background: var(--cell); color: var(--bone); cursor: pointer;
-  font: 700 13px/1.05 var(--ui); text-transform: uppercase; letter-spacing: .02em;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 0; padding: 7px 6px; border-radius: 10px; border: 3px solid var(--ink); background: #22366f; color: #fff; cursor: pointer;
+  font: 400 13px/1.05 var(--display); display: flex; flex-direction: column; align-items: center; gap: 3px;
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); text-shadow: 0 2px 0 var(--ink);
 }
-.card small { font-weight: 500; font-size: 11px; color: var(--mute); text-transform: none; letter-spacing: 0; }
-.card.sel { background: var(--cell-hi); border-color: var(--leaf); }
-.card.ready { box-shadow: 0 0 0 2px var(--venom) inset; }
-.card.ready small { color: var(--venom); }
-#zoneWrap { position: relative; min-height: 0; border-radius: 10px; background: var(--cell); overflow: hidden; }
+.card small { font: 600 11px var(--ui); color: var(--mute); text-shadow: none; }
+.card.sel { background: #2f5bd0; border-color: var(--gold); }
+.card.ready { background: linear-gradient(#c27aff, #7a22d6); }
+.card.ready small { color: #fff; }
+#zoneWrap { position: relative; min-height: 0; border-radius: 12px; border: 3px solid var(--ink); background: radial-gradient(circle at 50% 40%, #1d3478, #0e1a44); overflow: hidden; }
 #zone { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #right { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; gap: 6px; min-width: 0; }
 .btn {
-  border: none; border-radius: 10px; color: #fff; cursor: pointer;
-  font: 400 15px/1 var(--display); letter-spacing: .02em;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  box-shadow: 0 3px 0 rgba(0,0,0,.35);
-  transition: transform .05s, filter .05s;
+  border: 3px solid var(--ink); border-radius: 14px; color: #fff; cursor: pointer; font: 400 17px/1 var(--display); letter-spacing: .03em;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-shadow: var(--o);
+  box-shadow: inset 0 -6px 0 rgba(0,0,0,.28), inset 0 3px 0 rgba(255,255,255,.3), 0 3px 0 var(--ink); transition: transform .05s, filter .05s;
 }
-.btn small { font: 600 12px var(--ui); text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
-.btn.down { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); filter: brightness(1.2); }
-.btn.pl { background: color-mix(in srgb, var(--punch) 78%, #000); }
-.btn.ph { background: var(--punch); }
-.btn.kl { background: color-mix(in srgb, var(--kick) 80%, #000); }
-.btn.kh { background: var(--kick); }
-#block { grid-column: 1 / 3; background: var(--block); font-size: 20px; }
-.btn:focus-visible, .card:focus-visible, .pick:focus-visible, .cta:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.btn small { font: 700 11px var(--ui); letter-spacing: .12em; text-shadow: 0 1px 0 var(--ink); }
+.btn.down { transform: translateY(3px); box-shadow: inset 0 -2px 0 rgba(0,0,0,.28), inset 0 3px 0 rgba(255,255,255,.3), 0 0 0 var(--ink); filter: brightness(1.15); }
+.btn.pl { background: linear-gradient(#ff8a3d, #d9480f); }
+.btn.ph { background: linear-gradient(#ff5a3d, #c11f0f); }
+.btn.kl { background: linear-gradient(#3da8ff, #1360d9); }
+.btn.kh { background: linear-gradient(#5a7dff, #2a33c9); }
+#block { grid-column: 1 / 3; background: linear-gradient(#8a9bc2, #4f5d80); font-size: 22px; }
+.btn:focus-visible, .card:focus-visible, .gbtn:focus-visible, .sq:focus-visible, .bcard:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
-/* Overlays */
+/* Menus */
 .overlay {
-  position: absolute; inset: 0; z-index: 20;
-  background: radial-gradient(120% 70% at 50% 0%, #1f3326 0%, var(--night) 60%);
-  display: flex; flex-direction: column;
-  padding-block: 18px 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  overflow-y: auto; touch-action: pan-y;
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; touch-action: pan-y;
+  padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: radial-gradient(120% 80% at 50% 35%, #2f7bff 0%, #1a4fc4 45%, #0d2470 100%); text-shadow: var(--o);
 }
-.brand { font: 400 clamp(34px, 10vw, 50px)/0.95 var(--display); color: var(--amber); text-shadow: 0 3px 0 #6b3d12; letter-spacing: .01em; }
-.sub { color: var(--mute); font-size: 15px; margin-top: 4px; }
-.topline { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.chip { font: 600 13px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--leaf); border: 1px solid #355a3b; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
-.iconbtn { background: none; border: 1px solid #39473e; color: var(--bone); border-radius: 8px; padding: 4px 9px; font: 600 13px var(--ui); cursor: pointer; }
-#roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.pick {
-  display: grid; grid-template-columns: 56px 1fr; gap: 8px; align-items: center; text-align: left;
-  background: var(--cell); border: 2px solid transparent; border-radius: 10px; padding: 8px 10px 8px 6px;
-  color: var(--bone); cursor: pointer; min-width: 0;
+.rays { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.07) 0 10deg, transparent 10deg 20deg); animation: spin 50s linear infinite; pointer-events: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.overlay > :not(.rays) { position: relative; }
+.ico { display: inline-block; width: 22px; height: 22px; flex: none; }
+.ico svg { width: 100%; height: 100%; display: block; }
+.topbar { display: flex; align-items: center; gap: 8px; }
+.lvl { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.lvlBadge { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(#5fb3ff, #1f5fd6); border: 3px solid var(--ink); display: grid; place-items: center; font: 400 18px var(--display); box-shadow: 0 3px 0 var(--ink); flex: none; }
+.xp { flex: 1; min-width: 0; max-width: 120px; display: grid; gap: 3px; font: 400 14px var(--display); }
+.bar { height: 10px; border-radius: 6px; background: var(--deep); border: 2px solid var(--ink); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(#7af08a, #22b33c); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.pill { display: flex; align-items: center; gap: 5px; background: rgba(11,21,56,.8); border: 3px solid var(--ink); border-radius: 999px; padding: 3px 10px 3px 4px; font: 400 17px var(--display); font-variant-numeric: tabular-nums; }
+.overlay > .sideL, .overlay > .sideR { position: absolute; top: 66px; display: grid; gap: 10px; z-index: 2; }
+.sideL { left: max(16px, env(safe-area-inset-left, 0px)); }
+.sideR { right: max(16px, env(safe-area-inset-right, 0px)); }
+.sq {
+  position: relative; width: 66px; height: 62px; border-radius: 14px; border: 3px solid var(--ink); color: #fff; cursor: pointer; font: 400 13px var(--display);
+  display: grid; place-items: center; align-content: center; gap: 2px; text-shadow: var(--o);
+  box-shadow: inset 0 -5px 0 rgba(0,0,0,.25), inset 0 3px 0 rgba(255,255,255,.3), 0 3px 0 var(--ink);
 }
-.pick canvas { width: 56px; height: 72px; display: block; }
-#vs { justify-content: center; background: radial-gradient(90% 60% at 50% 45%, #3a2140 0%, var(--night) 70%); }
+.sq .ico { width: 26px; height: 26px; }
+.sq.blue, .gbtn.blue { background: linear-gradient(#4d9bff, #1f5fd6); }
+.sq.green, .gbtn.green { background: linear-gradient(#5be86d, #1fa83a); }
+.sq.purple { background: linear-gradient(#c27aff, #7a22d6); }
+.sq.glow { animation: glow 1s ease-in-out infinite alternate; }
+@keyframes glow { to { box-shadow: inset 0 -5px 0 rgba(0,0,0,.25), inset 0 3px 0 rgba(255,255,255,.3), 0 3px 0 var(--ink), 0 0 18px 4px rgba(255,214,80,.8); } }
+.dot { position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; border-radius: 11px; background: var(--red); border: 2px solid var(--ink); font: 400 13px/18px var(--display); text-align: center; padding: 0 4px; }
+.gbtn {
+  border: 3px solid var(--ink); border-radius: 16px; color: #fff; cursor: pointer; font: 400 24px/1 var(--display); padding: 14px 10px; letter-spacing: .03em; text-shadow: var(--o);
+  background: linear-gradient(#ffe14d, #ffae00); box-shadow: inset 0 -7px 0 rgba(0,0,0,.22), inset 0 4px 0 rgba(255,255,255,.4), 0 4px 0 var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.gbtn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 -3px 0 rgba(0,0,0,.22), 0 1px 0 var(--ink); }
+.gbtn:disabled { filter: grayscale(.85) brightness(.75); cursor: default; }
+.stageArea { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; min-height: 0; margin-top: 4px; }
+.stageArea canvas { width: min(70vw, 300px); height: 100%; min-height: 0; }
+.nameplate { display: grid; justify-items: center; gap: 4px; }
+.rar { font: 700 12px var(--ui); letter-spacing: .14em; padding: 2px 10px; border-radius: 6px; border: 2px solid var(--ink); text-shadow: 0 1px 0 var(--ink); }
+.bigname { font: 400 clamp(32px, 10vw, 44px)/1 var(--display); }
+.meta { display: flex; gap: 8px; align-items: center; font: 400 17px var(--display); }
+.lvTag { background: linear-gradient(#ffdf4d, #ffae00); color: #3a2200; border: 2px solid var(--ink); border-radius: 7px; padding: 1px 8px; text-shadow: none; font: 400 15px var(--display); }
+#playBtn { width: 100%; font-size: 36px; padding: 16px; margin-top: 10px; }
+.head { display: flex; align-items: center; gap: 10px; }
+.back { width: 48px; height: 44px; padding: 0; font-size: 26px; }
+.title { font: 400 30px var(--display); flex: 1; min-width: 0; }
+#rosterGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding-bottom: 12px; }
+.bcard { position: relative; border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; cursor: pointer; background: linear-gradient(var(--rc), #14245a 80%); padding: 0; color: #fff; box-shadow: 0 4px 0 var(--ink); text-align: left; text-shadow: var(--o); }
+.bcard canvas { display: block; width: 100%; aspect-ratio: 5 / 4; }
+.bcard .nm { display: block; background: var(--ink); padding: 5px 8px; font: 400 17px var(--display); }
+.bcard .lvTag { position: absolute; top: 6px; left: 6px; }
+.bcard .tr { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 3px; font: 400 14px var(--display); background: rgba(0,0,0,.45); border-radius: 8px; padding: 1px 6px; }
+.bcard .tr .ico { width: 16px; height: 16px; }
+.bcard.locked canvas { filter: grayscale(1) brightness(.6); }
+.bcard .lock { position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; font: 400 15px var(--display); }
+.bcard.sel { box-shadow: 0 4px 0 var(--ink), 0 0 0 3px var(--gold); }
+#detailBug { width: min(56vw, 210px); height: 230px; align-self: center; }
+.tagline { color: var(--mute); font: 600 16px var(--ui); text-align: center; text-shadow: none; }
+.panel { background: rgba(11,21,56,.75); border: 3px solid var(--ink); border-radius: 14px; padding: 10px 12px; margin-top: 8px; display: grid; gap: 6px; }
+.stat { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: 8px; font: 400 15px var(--display); font-variant-numeric: tabular-nums; }
+.stat .bar { height: 12px; }
+.stat .bar i { background: linear-gradient(#ffe14d, #ffae00); }
+.stat .bar i.up { background: linear-gradient(#7af08a, #22b33c); }
+.mv { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 400 16px var(--display); }
+.mv small { display: block; font: 600 13px var(--ui); color: var(--mute); text-shadow: none; }
+.mvTag { font: 700 11px var(--ui); letter-spacing: .12em; padding: 2px 8px; border-radius: 6px; border: 2px solid var(--ink); background: var(--blue); text-shadow: none; flex: none; }
+.mvTag.super { background: var(--purple); }
+.btnRow { display: flex; gap: 10px; margin-top: auto; padding-top: 12px; }
+.btnRow .gbtn { flex: 1; font-size: 20px; min-width: 0; }
+#result { justify-content: center; text-align: center; }
+#resTitle { font: 400 clamp(52px, 16vw, 72px)/1 var(--display); }
+#resTitle.win { color: var(--gold); }
+#resTitle.lose { color: var(--red); }
+#resSub { font: 600 16px var(--ui); color: var(--mute); text-shadow: none; margin-top: 4px; }
+#resBug { width: 150px; height: 160px; align-self: center; }
+.rewards { text-align: left; }
+.rw { display: flex; align-items: center; gap: 10px; font: 400 20px var(--display); font-variant-numeric: tabular-nums; }
+.rw .ico { width: 26px; height: 26px; }
+.rw .grow { flex: 1; min-width: 0; }
+.delta { color: var(--green); }
+.delta.neg { color: var(--red); }
+.pips { display: flex; gap: 5px; }
+.pips i { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--ink); background: var(--deep); }
+.pips i.on { background: var(--purple); }
+#resNote { margin-top: 10px; font: 400 19px var(--display); color: var(--gold); min-height: 24px; }
+#vs { justify-content: center; background: linear-gradient(115deg, #1f63e0 0 50%, #d8262f 50% 100%); }
 .vsRow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 6px; }
 .vsSide { display: grid; justify-items: center; gap: 4px; min-width: 0; }
 .vsSide canvas { width: 100%; max-width: 170px; aspect-ratio: 150 / 210; }
-.vsSide b { font: 400 clamp(18px, 6vw, 26px)/1 var(--display); text-align: center; }
-.vsSide span { font: 700 13px var(--ui); letter-spacing: .16em; color: var(--mute); }
-.vsSide.you b { color: var(--leaf); }
-.vsSide.cpu b { color: var(--danger); }
-.vsMark { font: 400 clamp(40px, 13vw, 64px)/1 var(--display); color: var(--amber); text-shadow: 0 4px 0 #6b3d12; align-self: center; }
-.vsTag { text-align: center; color: var(--mute); margin-top: 18px; font-size: 15px; }
-.pick b { font: 400 15px/1.1 var(--display); display: block; }
-.pick span { font-size: 13px; color: var(--mute); display: block; line-height: 1.15; }
-.pick em { font-style: normal; font-size: 12px; color: var(--amber); letter-spacing: .04em; text-transform: uppercase; }
-.pick.sel { border-color: var(--leaf); background: var(--cell-hi); }
-.pick.locked { opacity: .6; cursor: default; }
-.pick.locked b { color: var(--mute); }
-.howto { margin-top: 14px; color: var(--mute); font-size: 14px; line-height: 1.35; display: grid; gap: 3px; }
-.howto strong { color: var(--bone); font-weight: 600; }
-.ctaRow { display: flex; gap: 10px; margin-top: auto; padding-top: 14px; }
-.cta {
-  flex: 1; border: none; border-radius: 12px; padding: 14px 10px; cursor: pointer;
-  font: 400 22px var(--display); color: #1a1206; background: var(--amber); box-shadow: 0 4px 0 #8a5a14;
-}
-.cta.alt { background: var(--cell-hi); color: var(--bone); box-shadow: 0 4px 0 #0b100d; }
-.cta:disabled { opacity: .45; cursor: default; }
-#result { justify-content: center; align-items: stretch; text-align: center; background: rgba(9,13,11,.88); }
-#resultTitle { font: 400 clamp(44px, 14vw, 64px)/1 var(--display); }
-#resultTitle.win { color: var(--leaf); text-shadow: 0 4px 0 #2e5a22; }
-#resultTitle.lose { color: var(--danger); text-shadow: 0 4px 0 #5a2219; }
-#resultInfo { margin-top: 10px; font-size: 17px; color: var(--mute); }
-#unlock { margin-top: 16px; font: 400 18px var(--display); color: var(--amber); }
-#result .ctaRow { margin-top: 26px; flex-direction: column; }
-#pauseMenu { justify-content: center; background: rgba(9,13,11,.85); text-align: center; }
-#pauseMenu .ctaRow { margin-top: 20px; flex-direction: column; }
-@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+.vsSide b { font: 400 clamp(20px, 7vw, 30px)/1 var(--display); text-align: center; }
+.vsSide span { font: 400 15px var(--display); }
+.vsMark { font: 400 clamp(52px, 16vw, 80px)/1 var(--display); color: var(--gold); align-self: center; }
+.vsTag { text-align: center; font: 600 15px var(--ui); margin-top: 18px; text-shadow: 0 2px 0 var(--ink); }
+#pauseMenu, #boxModal { justify-content: center; text-align: center; background: rgba(5,8,20,.88); }
+#boxModal { z-index: 40; }
+.big { font: 400 46px var(--display); }
+.crate { width: 150px; height: 130px; border-radius: 18px; border: 4px solid var(--ink); background: linear-gradient(#c27aff, #6a1bc7); position: relative; margin: 26px auto; cursor: pointer; box-shadow: inset 0 -10px 0 rgba(0,0,0,.25), 0 6px 0 var(--ink); animation: wobble 1.1s ease-in-out infinite; }
+.crate::before { content: ""; position: absolute; left: -4px; right: -4px; top: 38px; height: 22px; background: linear-gradient(#ffe14d, #ffae00); border-block: 4px solid var(--ink); }
+.crate::after { content: ""; position: absolute; left: 58px; top: 22px; width: 26px; height: 52px; background: linear-gradient(#ffe14d, #ffae00); border: 4px solid var(--ink); border-radius: 6px; }
+@keyframes wobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-6deg) scale(1.05); } 40% { transform: rotate(5deg); } 60% { transform: rotate(-3deg); } }
+.crate.open { animation: pop .35s ease-out forwards; }
+@keyframes pop { to { transform: scale(1.7); opacity: 0; } }
+#boxPrize { font: 400 58px var(--display); color: var(--gold); display: flex; align-items: center; justify-content: center; gap: 10px; }
+#boxPrize .ico { width: 48px; height: 48px; }
+#toast { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); z-index: 60; background: linear-gradient(#ffe14d, #ffae00); color: #3a2200; border: 3px solid var(--ink); border-radius: 14px; padding: 10px 18px; font: 400 19px var(--display); box-shadow: 0 4px 0 var(--ink); max-width: 90%; text-align: center; pointer-events: none; }
+.pauseBtns { display: grid; gap: 12px; margin-top: 20px; }
+@media (prefers-reduced-motion: reduce) { .rays, .crate, .sq.glow { animation: none; } .btn { transition: none; } }
 </style>
 
 <div id="app">
@@ -172,54 +205,95 @@ body {
     </div>
   </div>
 
-  <section id="select" class="overlay">
-    <div class="topline">
-      <div>
-        <div class="brand">BUG<br>FIGHTER</div>
-        <div class="sub">Pick a bug. Best of 3 against the CPU.</div>
-      </div>
-      <div style="display:grid;gap:6px;justify-items:end">
-        <span class="chip" id="winsChip">0 wins</span>
-        <button class="iconbtn" id="soundBtn">Sound on</button>
+  <section id="home" class="overlay" hidden>
+    <div class="rays"></div>
+    <div class="topbar">
+      <div class="lvl"><div class="lvlBadge" id="hLevel">1</div><div class="xp"><span>PLAYER</span><div class="bar"><i id="hXp"></i></div></div></div>
+      <div class="pill"><span class="ico" data-ico="trophy"></span><span id="hTro">0</span></div>
+      <div class="pill"><span class="ico" data-ico="coin"></span><span id="hCoins">0</span></div>
+    </div>
+    <div class="sideL">
+      <button class="sq blue" id="rosterBtn"><span class="ico" data-ico="bug"></span>FIGHTERS</button>
+      <button class="sq green" id="dailyBtn"><span class="ico" data-ico="gift"></span>DAILY<span class="dot" id="dailyDot">!</span></button>
+    </div>
+    <div class="sideR">
+      <button class="sq purple" id="boxBtn"><span class="ico" data-ico="box"></span><span id="boxLabel">0/3</span><span class="dot" id="boxDot" hidden>1</span></button>
+      <button class="sq blue" id="soundBtn"><span class="ico" data-ico="sound"></span><span id="soundLabel">SOUND</span></button>
+    </div>
+    <div class="stageArea">
+      <canvas id="homeBug" aria-label="Your fighter"></canvas>
+      <div class="nameplate">
+        <span class="rar" id="hRar">RARE</span>
+        <div class="bigname" id="hName">ANT</div>
+        <div class="meta"><span class="lvTag" id="hLv">LV 1</span><span class="ico" data-ico="trophy"></span><span id="hBugTro">0</span></div>
       </div>
     </div>
-    <div id="roster"></div>
-    <div class="howto">
-      <div><strong>Movement is automatic.</strong> Each bug keeps its own range.</div>
-      <div><strong>Buttons:</strong> weak and strong punch and kick. Hold Block, but your guard bar wears down.</div>
-      <div><strong>Specials:</strong> tap a move card, then trace the numbered shape in the swipe zone. The third card is the super and costs a full venom bar.</div>
-      <div><strong>Combos:</strong> when a hit lands, cancel into a stronger tier: weak, strong, special, super.</div>
-      <div><strong>Keyboard:</strong> J K weak/strong punch, N M weak/strong kick, Space block, 1 2 3 specials.</div>
+    <button class="gbtn" id="playBtn">FIGHT!</button>
+  </section>
+
+  <section id="roster" class="overlay" hidden>
+    <div class="rays"></div>
+    <div class="head"><button class="gbtn blue back" id="rosterBack" aria-label="Back">‹</button><div class="title">FIGHTERS</div><div class="pill"><span class="ico" data-ico="trophy"></span><span id="rTro">0</span></div></div>
+    <div id="rosterGrid"></div>
+  </section>
+
+  <section id="detail" class="overlay" hidden>
+    <div class="rays"></div>
+    <div class="head"><button class="gbtn blue back" id="detailBack" aria-label="Back">‹</button><div class="title" id="dName">ANT</div><div class="pill"><span class="ico" data-ico="coin"></span><span id="dCoins">0</span></div></div>
+    <canvas id="detailBug" aria-label="Fighter preview"></canvas>
+    <div style="display:flex;justify-content:center;gap:8px;align-items:center"><span class="rar" id="dRar">RARE</span><span class="lvTag" id="dLv">LV 1</span></div>
+    <div class="tagline" id="dTag"></div>
+    <div class="panel" id="dStats"></div>
+    <div class="panel" id="dMoves"></div>
+    <div class="btnRow">
+      <button class="gbtn green" id="upgradeBtn">UPGRADE</button>
+      <button class="gbtn" id="selectBtn">SELECT</button>
     </div>
-    <div class="ctaRow"><button class="cta" id="fightBtn">FIGHT</button></div>
   </section>
 
   <section id="vs" class="overlay" hidden>
     <div class="vsRow">
-      <div class="vsSide you"><canvas id="vsP"></canvas><b id="vsPName"></b><span>YOU</span></div>
+      <div class="vsSide you"><canvas id="vsP"></canvas><b id="vsPName"></b><span id="vsPLv"></span></div>
       <div class="vsMark">VS</div>
-      <div class="vsSide cpu"><canvas id="vsC"></canvas><b id="vsCName"></b><span>CPU</span></div>
+      <div class="vsSide cpu"><canvas id="vsC"></canvas><b id="vsCName"></b><span id="vsCLv"></span></div>
     </div>
     <div class="vsTag" id="vsTag"></div>
   </section>
 
   <section id="result" class="overlay" hidden>
-    <div id="resultTitle">YOU WIN</div>
-    <div id="resultInfo"></div>
-    <div id="unlock"></div>
-    <div class="ctaRow">
-      <button class="cta" id="rematchBtn">REMATCH</button>
-      <button class="cta alt" id="changeBtn">CHANGE BUG</button>
+    <div class="rays"></div>
+    <div id="resTitle">VICTORY</div>
+    <div id="resSub"></div>
+    <canvas id="resBug" aria-label="Your fighter"></canvas>
+    <div class="panel rewards">
+      <div class="rw"><span class="ico" data-ico="trophy"></span><span class="grow" id="resTro">0</span><span class="delta" id="resTroD">+0</span></div>
+      <div class="rw"><span class="lvlBadge" id="resLevel" style="width:30px;height:30px;font-size:14px">1</span><span class="grow"><span class="bar" style="display:block"><i id="resXp"></i></span></span><span class="delta" id="resXpD">+0 XP</span></div>
+      <div class="rw"><span class="ico" data-ico="coin"></span><span class="grow" id="resCoins">0</span><span class="delta" id="resCoinsD">+0</span></div>
+      <div class="rw"><span class="ico" data-ico="box"></span><span class="grow pips" id="resPips"></span><span id="resBoxTxt" style="font-size:15px"></span></div>
+    </div>
+    <div id="resNote"></div>
+    <div class="btnRow">
+      <button class="gbtn blue" id="homeBtn">HOME</button>
+      <button class="gbtn" id="againBtn">FIGHT AGAIN</button>
     </div>
   </section>
 
   <section id="pauseMenu" class="overlay" hidden>
-    <div class="brand" style="text-align:center">PAUSED</div>
-    <div class="ctaRow">
-      <button class="cta" id="resumeBtn">RESUME</button>
-      <button class="cta alt" id="quitBtn">QUIT MATCH</button>
+    <div class="big">PAUSED</div>
+    <div class="pauseBtns">
+      <button class="gbtn" id="resumeBtn">RESUME</button>
+      <button class="gbtn blue" id="quitBtn">QUIT MATCH</button>
     </div>
   </section>
+
+  <section id="boxModal" class="overlay" hidden>
+    <div class="big" id="boxTitle">BUG BOX</div>
+    <div class="crate" id="crate" role="button" aria-label="Open the box" tabindex="0"></div>
+    <div id="boxPrize" hidden><span class="ico" data-ico="coin"></span><span id="boxPrizeN">0</span></div>
+    <div class="tagline" id="boxHint">Tap the box to open it</div>
+    <div class="pauseBtns"><button class="gbtn" id="boxCollect" hidden>COLLECT</button></div>
+  </section>
+  <div id="toast" hidden></div>
 </div>
 
 <script>
@@ -306,16 +380,16 @@ function getMove(b, cmd) {
 
 // How each bug looks standing upright (dimensions in world units before scale).
 const FORMS = {
-  'Ant': { body: [0.42, 0.07, 0.05], accent: [0.12, 0.03, 0.03], glow: [1, 0.6, 0.1], torso: [0.4, 0.5], abd: [0.5, 0.38], abdHang: -22, head: [0.34, 0.28], mandible: 0.22, antenna: 0.34 },
-  'Roach': { body: [0.32, 0.16, 0.07], accent: [0.1, 0.05, 0.02], glow: [1, 0.85, 0.2], scale: 1.04, torso: [0.42, 0.56], abd: [0.52, 0.28], abdHang: -50, head: [0.26, 0.22], mandible: 0.1, antenna: 0.72, wings: 'shell', shellColor: [0.42, 0.2, 0.08], legW: 0.07, spiky: true },
-  'Beetle': { body: [0.07, 0.11, 0.2], accent: [0.02, 0.03, 0.07], glow: [0.3, 0.95, 1], scale: 1.1, legLen: 0.64, torso: [0.62, 0.62], abd: [0.52, 0.42], abdHang: -35, head: [0.28, 0.24], horn: 0.5, mandible: 0.08, antenna: 0.14, wings: 'shell', shellColor: [0.1, 0.18, 0.36], armW: 0.09, legW: 0.1, upper: 0.29, fore: 0.29, spikes: 3 },
-  'Bee': { body: [0.78, 0.52, 0.04], accent: [0.08, 0.06, 0.04], glow: [1, 0.15, 0.1], scale: 1, torso: [0.42, 0.48], abd: [0.54, 0.36], abdHang: -40, stripes: true, stinger: true, head: [0.28, 0.25], eyes: 'compound', eye: 0.085, eyeColor: [0.25, 0.03, 0.02], antenna: 0.26, mandible: 0.1, wings: 'bee', limb: [0.12, 0.09, 0.07], abdColor: [0.85, 0.58, 0.05] },
-  'Fly': { body: [0.1, 0.16, 0.1], accent: [0.35, 0.45, 0.1], glow: [1, 0.2, 0.1], scale: 0.96, torso: [0.4, 0.48], abd: [0.4, 0.3], abdHang: -45, head: [0.3, 0.27], eyes: 'compound', eye: 0.11, eyeColor: [0.6, 0.05, 0.03], antenna: 0.08, mandible: 0.06, wings: 'fly', limb: [0.08, 0.1, 0.08], spiky: true },
-  'Termite': { body: [0.62, 0.52, 0.36], accent: [0.25, 0.14, 0.06], glow: [1, 0.5, 0.1], scale: 0.98, torso: [0.36, 0.48], abd: [0.44, 0.32], abdHang: -30, abdColor: [0.66, 0.56, 0.4], head: [0.36, 0.3], headColor: [0.5, 0.22, 0.06], mandible: 0.34, jaw: [0.2, 0.08, 0.03], antenna: 0.22, limb: [0.55, 0.44, 0.3] },
-  'Millipede': { body: [0.18, 0.06, 0.16], accent: [0.6, 0.28, 0.06], glow: [0.85, 1, 0.2], scale: 1.06, legLen: 0.66, segmented: 4, torso: [0.34, 0.66], head: [0.26, 0.22], antenna: 0.24, mandible: 0.1, arms: 4, upper: 0.22, fore: 0.22, armW: 0.05, abd: null, limb: [0.7, 0.34, 0.08], spikes: 4 },
-  'Spider': { body: [0.07, 0.06, 0.08], accent: [0.5, 0.04, 0.04], glow: [1, 0.08, 0.05], torso: [0.4, 0.46], abd: [0.62, 0.54], abdHang: -15, mark: true, head: [0.26, 0.22], eyes: 'spider', mandible: 0, fangs: true, antenna: 0, arms: 3, hand: 'claw', legW: 0.06, armW: 0.05, upper: 0.31, fore: 0.33, legLen: 0.8, limb: [0.1, 0.08, 0.1], spiky: true },
-  'Stink Bug': { body: [0.22, 0.28, 0.12], accent: [0.08, 0.1, 0.04], glow: [1, 0.55, 0.1], shield: true, torso: [0.54, 0.62], abd: null, head: [0.22, 0.2], antenna: 0.34, mandible: 0.08 },
-  'Mantis': { body: [0.2, 0.48, 0.12], accent: [0.08, 0.22, 0.05], glow: [0.9, 1, 0.2], scale: 1.12, legLen: 0.82, torso: [0.28, 0.58], abd: [0.64, 0.22], abdHang: -55, headShape: 'tri', head: [0.28, 0.26], eyes: 'compound', eye: 0.07, eyeColor: [0.55, 0.6, 0.05], antenna: 0.3, mandible: 0.06, hand: 'scythe', upper: 0.3, fore: 0.36, wings: 'mantis', legW: 0.06, armW: 0.06 },
+  'Ant': { body: [0.88, 0.16, 0.1], accent: [0.28, 0.04, 0.04], glow: [1, 0.6, 0.1], torso: [0.4, 0.5], abd: [0.5, 0.38], abdHang: -22, head: [0.34, 0.28], mandible: 0.22, antenna: 0.34 },
+  'Roach': { body: [0.7, 0.36, 0.12], accent: [0.24, 0.1, 0.03], glow: [1, 0.85, 0.2], scale: 1.04, torso: [0.42, 0.56], abd: [0.52, 0.28], abdHang: -50, head: [0.26, 0.22], mandible: 0.1, antenna: 0.72, wings: 'shell', shellColor: [0.85, 0.48, 0.16], legW: 0.07, spiky: true },
+  'Beetle': { body: [0.16, 0.36, 0.95], accent: [0.05, 0.08, 0.32], glow: [0.3, 0.95, 1], scale: 1.1, legLen: 0.64, torso: [0.62, 0.62], abd: [0.52, 0.42], abdHang: -35, head: [0.28, 0.24], horn: 0.5, mandible: 0.08, antenna: 0.14, wings: 'shell', shellColor: [0.1, 0.55, 1], armW: 0.09, legW: 0.1, upper: 0.29, fore: 0.29, spikes: 3 },
+  'Bee': { body: [1, 0.74, 0.05], accent: [0.12, 0.08, 0.04], glow: [1, 0.15, 0.1], scale: 1, torso: [0.42, 0.48], abd: [0.54, 0.36], abdHang: -40, stripes: true, stinger: true, head: [0.28, 0.25], eyes: 'compound', eye: 0.085, eyeColor: [0.75, 0.05, 0.05], antenna: 0.26, mandible: 0.1, wings: 'bee', limb: [0.14, 0.1, 0.08], abdColor: [1, 0.78, 0.1] },
+  'Fly': { body: [0.12, 0.62, 0.38], accent: [0.6, 0.85, 0.15], glow: [1, 0.2, 0.1], scale: 0.96, torso: [0.4, 0.48], abd: [0.4, 0.3], abdHang: -45, head: [0.3, 0.27], eyes: 'compound', eye: 0.11, eyeColor: [0.95, 0.12, 0.08], antenna: 0.08, mandible: 0.06, wings: 'fly', limb: [0.1, 0.2, 0.14], spiky: true },
+  'Termite': { body: [0.96, 0.86, 0.62], accent: [0.45, 0.22, 0.06], glow: [1, 0.5, 0.1], scale: 0.98, torso: [0.36, 0.48], abd: [0.44, 0.32], abdHang: -30, abdColor: [1, 0.9, 0.68], head: [0.36, 0.3], headColor: [1, 0.45, 0.1], mandible: 0.34, jaw: [0.2, 0.08, 0.03], antenna: 0.22, limb: [0.85, 0.7, 0.46] },
+  'Millipede': { body: [0.56, 0.14, 0.66], accent: [1, 0.5, 0.08], glow: [0.85, 1, 0.2], scale: 1.06, legLen: 0.66, segmented: 4, torso: [0.34, 0.66], head: [0.26, 0.22], antenna: 0.24, mandible: 0.1, arms: 4, upper: 0.22, fore: 0.22, armW: 0.05, abd: null, limb: [1, 0.52, 0.1], spikes: 4 },
+  'Spider': { body: [0.2, 0.16, 0.3], accent: [0.9, 0.1, 0.12], glow: [1, 0.08, 0.05], torso: [0.4, 0.46], abd: [0.62, 0.54], abdHang: -15, mark: true, head: [0.26, 0.22], eyes: 'spider', mandible: 0, fangs: true, antenna: 0, arms: 3, hand: 'claw', legW: 0.06, armW: 0.05, upper: 0.31, fore: 0.33, legLen: 0.8, limb: [0.22, 0.16, 0.3], spiky: true },
+  'Stink Bug': { body: [0.42, 0.72, 0.14], accent: [0.12, 0.3, 0.05], glow: [1, 0.55, 0.1], shield: true, torso: [0.54, 0.62], abd: null, head: [0.22, 0.2], antenna: 0.34, mandible: 0.08 },
+  'Mantis': { body: [0.36, 0.88, 0.2], accent: [0.1, 0.42, 0.06], glow: [0.9, 1, 0.2], scale: 1.12, legLen: 0.82, torso: [0.28, 0.58], abd: [0.64, 0.22], abdHang: -55, headShape: 'tri', head: [0.28, 0.26], eyes: 'compound', eye: 0.07, eyeColor: [1, 0.85, 0.1], antenna: 0.3, mandible: 0.06, hand: 'scythe', upper: 0.3, fore: 0.36, wings: 'mantis', legW: 0.06, armW: 0.06 },
 };
 
 const ROSTER = [
@@ -391,14 +465,6 @@ const ROSTER = [
   }),
 ];
 
-// ---------- Progress ----------
-const Progress = {
-  get wins() { try { return parseInt(localStorage.getItem('bugfighter.wins') || '0', 10) || 0; } catch (e) { return this._mem || 0; } },
-  recordWin() { const w = this.wins + 1; this._mem = w; try { localStorage.setItem('bugfighter.wins', String(w)); } catch (e) {} },
-  unlocked(b) { return this.wins >= b.unlockWins; },
-  _mem: 0,
-};
-
 // ---------- Collision boxes ----------
 function box(cx, cy, w, h) { return { minX: cx - w / 2, maxX: cx + w / 2, minY: cy - h / 2, maxY: cy + h / 2 }; }
 function overlaps(a, b) { return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY; }
@@ -406,13 +472,14 @@ function contact(a, b) { return [(Math.max(a.minX, b.minX) + Math.min(a.maxX, b.
 
 // ---------- Fighter (mirrors Fighter.cs + FighterStates.cs) ----------
 class Fighter {
-  constructor(data, isPlayer) {
+  constructor(data, isPlayer, lv) {
     this.data = data; this.isPlayer = isPlayer; this.opp = null;
+    this.lv = lv || 1; this.power = 1 + 0.06 * (this.lv - 1); this.maxHealth = Math.round(data.maxHealth * this.power);
     this.meter = 0; this.rig = buildRig(data); this.flash = 0;
     this.resetForRound(0, 1);
   }
   resetForRound(x, facing) {
-    this.x = x; this.facing = facing; this.health = this.data.maxHealth; this.guard = MAX_GUARD;
+    this.x = x; this.facing = facing; this.health = this.maxHealth; this.guard = MAX_GUARD;
     this.knockVel = 0; this.poisonFrames = 0; this.slowFrames = 0; this.comboHits = 0; this.blockHeld = false;
     this.bufCmd = C.None; this.bufLeft = 0; this.move = null; this.moveHasHit = false;
     this.state = S.Idle; this.frame = 0; this.serial = (this.serial || 0) + 1; this.stun = 0;
@@ -584,13 +651,14 @@ const fight = {
   projectiles: [], phaseFrame: 0, hitstop: 0, framesLeft: 0, round: 0, pWins: 0, cWins: 0, fightBanner: false,
   onMatchEnd: null,
 
-  startMatch(pBug, cBug) {
-    this.projectiles.length = 0;
-    this.player = new Fighter(pBug, true); this.cpu = new Fighter(cBug, false);
+  startMatch(pBug, cBug, opts) {
+    opts = opts || {};
+    this.projectiles.length = 0; this.perfects = 0;
+    this.player = new Fighter(pBug, true, opts.pLv); this.cpu = new Fighter(cBug, false, opts.cLv);
     this.player.opp = this.cpu; this.cpu.opp = this.player;
     this.player.onMoveStart = this.cpu.onMoveStart = (f, m) => this.moveStarted(f, m);
     this.freeze = 0; this.freezeBy = null; this.slowUntil = 0;
-    this.ai.bind(this.cpu, Math.floor(Progress.wins / 2));
+    this.ai.bind(this.cpu, opts.ai || 0);
     if (DEMO_MODE) { this.playerAI = new AIBrain(); this.playerAI.bind(this.player, 2); } else this.playerAI = null;
     this.round = 0; this.pWins = 0; this.cWins = 0;
     fx.reset(); cam.snap = true;
@@ -688,7 +756,7 @@ const fight = {
     const heavy = m.tier !== Tier.Light;
     const cornered = Math.abs(def.x) > STAGE_HALF - 0.1;
     if (def.isBlocking && !m.unblockable) {
-      def.health = Math.max(1, def.health - m.chip);
+      def.health = Math.max(1, def.health - rint(m.chip * att.power));
       def.guard -= m.guardDamage;
       att.addMeter(Math.trunc(m.meterGain / 2)); def.addMeter(Math.trunc(m.meterGain / 3));
       if (def.guard <= 0) {
@@ -704,7 +772,7 @@ const fight = {
     const combo = def.state === S.Hitstun;
     att.comboHits = combo ? att.comboHits + 1 : 1;
     const scale = Math.max(0.4, 1 - 0.1 * (att.comboHits - 1));
-    const dmg = Math.max(1, rint(m.damage * scale));
+    const dmg = Math.max(1, rint(m.damage * scale * att.power));
     const armored = def.hasArmor;
     def.health -= dmg; def.flash = 3;
     att.addMeter(m.meterGain); def.addMeter(Math.trunc(m.meterGain / 2));
@@ -712,6 +780,7 @@ const fight = {
     fx.number(pt[0], pt[1] + 0.35, dmg, heavy);
     fx.spark(pt[0], pt[1], heavy ? [1, 0.75, 0.2] : [1, 1, 1], heavy ? 1 : 0.65);
     if (att.comboHits >= 2) hud.combo(att.isPlayer, att.comboHits);
+    if (m.knockdown || m.tier >= Tier.Special || (heavy && Math.random() < 0.35)) hud.word(pt[0], pt[1] + 0.55);
     if (def.health <= 0) {
       def.enterKO(m.knockback + 2); this.hitstop = 0;
       this.slowUntil = now() + 1.3; hud.flash = 1; fx.dust(def.x - def.facing * 0.6, 12, -def.facing);
@@ -725,14 +794,14 @@ const fight = {
     cam.shake(heavy ? 0.22 : 0.08); haptics(heavy); sfx.hit(heavy);
   },
   endByTime() {
-    const pr = this.player.health / this.player.data.maxHealth, cr = this.cpu.health / this.cpu.data.maxHealth;
+    const pr = this.player.health / this.player.maxHealth, cr = this.cpu.health / this.cpu.maxHealth;
     if (Math.abs(pr - cr) < 1e-6) { hud.banner('DRAW', 1.6); this.setPhase(Phase.RoundEnd); this.round--; return; }
     this.endRound(pr > cr ? this.player : this.cpu, 'TIME UP');
   },
   endRound(winner, text) {
     if (winner === this.player) this.pWins++; else this.cWins++;
     if (winner.state !== S.KO) winner.enterVictory();
-    if (winner.health >= winner.data.maxHealth) text = 'PERFECT';
+    if (winner.health >= winner.maxHealth) { text = 'PERFECT'; if (winner === this.player) this.perfects++; }
     input.releaseBlock();
     hud.banner(text, 1.6);
     this.setPhase(Phase.RoundEnd);
@@ -740,7 +809,6 @@ const fight = {
   finishRound() {
     if (this.pWins >= ROUNDS_TO_WIN || this.cWins >= ROUNDS_TO_WIN) {
       const won = this.pWins > this.cWins;
-      if (won && !DEMO_MODE) Progress.recordWin();
       this.setPhase(Phase.MatchEnd);
       if (this.onMatchEnd) this.onMatchEnd(won);
       return;
@@ -1032,17 +1100,21 @@ function poseAttack(f, P, reach, time) {
 
 function shadeFill(ctx, col, T, rx, ry) {
   const c = [col[0] * T[0], col[1] * T[1], col[2] * T[2]];
-  const g = ctx.createRadialGradient(-rx * 0.35, ry * 0.45, 0, 0, 0, Math.max(rx, ry) * 1.15);
-  g.addColorStop(0, rgba(c.map(v => Math.min(1, v * 1.6 + 0.1))));
-  g.addColorStop(0.45, rgba(c));
-  g.addColorStop(1, rgba(c.map(v => v * 0.3)));
+  return celGrad(ctx, c, 0, ry, -ry);
+}
+// Cel shading: hard bands from top (light) to bottom (shadow), like a toon shader.
+function celGrad(ctx, c, x, yTop, yBot) {
+  const g = ctx.createLinearGradient(x, yTop, x, yBot);
+  const hi = rgba(c.map(v => Math.min(1, v * 1.35 + 0.12))), mid = rgba(c), lo = rgba(c.map(v => v * 0.55));
+  g.addColorStop(0, hi); g.addColorStop(0.26, hi); g.addColorStop(0.26, mid); g.addColorStop(0.66, mid); g.addColorStop(0.66, lo); g.addColorStop(1, lo);
   return g;
 }
 function blob(ctx, x, y, rx, ry, rotDeg, col, T) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rotDeg * DEG);
   ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.fillStyle = shadeFill(ctx, col, T, rx, ry); ctx.fill();
-  ctx.lineWidth = 0.028; ctx.strokeStyle = OUTLINE; ctx.stroke();
+  ctx.lineWidth = 0.04; ctx.strokeStyle = OUTLINE; ctx.stroke();
+  if (T[0] <= 1.01 && rx > 0.05) { ctx.beginPath(); ctx.ellipse(-rx * 0.35, ry * 0.5, rx * 0.28, ry * 0.16, -0.4, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill(); }
   ctx.restore();
 }
 // Filled polygon with the same radial shading as blobs, lit from the top-back.
@@ -1051,9 +1123,8 @@ function plate(ctx, pts, col, T, c, r) {
   ctx.save(); ctx.translate(c[0], c[1]); const g = shadeFill(ctx, col, T, r, r); ctx.restore();
   // Gradient was built around the origin; rebuild it at the plate centre.
   const cc = [col[0] * T[0], col[1] * T[1], col[2] * T[2]];
-  const gg = ctx.createRadialGradient(c[0] - r * 0.35, c[1] + r * 0.45, 0, c[0], c[1], r * 1.2);
-  gg.addColorStop(0, rgba(cc.map(v => Math.min(1, v * 1.6 + 0.1)))); gg.addColorStop(0.45, rgba(cc)); gg.addColorStop(1, rgba(cc.map(v => v * 0.3)));
-  void g; ctx.fillStyle = gg; ctx.fill(); ctx.lineWidth = 0.028; ctx.lineJoin = 'miter'; ctx.strokeStyle = OUTLINE; ctx.stroke(); ctx.lineJoin = 'round';
+  const gg = celGrad(ctx, cc, c[0], c[1] + r, c[1] - r);
+  void g; ctx.fillStyle = gg; ctx.fill(); ctx.lineWidth = 0.04; ctx.lineJoin = 'miter'; ctx.strokeStyle = OUTLINE; ctx.stroke(); ctx.lineJoin = 'round';
 }
 function spike(ctx, base, dir, len, w, col, T) {
   const n = [-dir[1], dir[0]];
@@ -1064,9 +1135,9 @@ function strokePath(ctx, pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]
 function limb(ctx, pts, w, col, T) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   strokePath(ctx, pts);
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = w + 0.05; ctx.stroke();
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = w + 0.07; ctx.stroke();
   ctx.strokeStyle = rgba(col, T); ctx.lineWidth = w; ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,240,220,0.1)'; ctx.lineWidth = w * 0.25; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = w * 0.22; ctx.stroke();
   for (let i = 1; i < pts.length - 1; i++) {
     ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], w * 0.62, 0, Math.PI * 2); ctx.fillStyle = rgba(col.map(v => v * 0.8), T); ctx.fill();
   }
@@ -1419,54 +1490,54 @@ function layerTx(ctx, par) { ctx.setTransform(DPR * cam.ppu, 0, 0, -DPR * cam.pp
 function drawStage(ctx, time) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const g = ctx.createLinearGradient(0, 0, 0, GROUND);
-  g.addColorStop(0, '#120c18'); g.addColorStop(0.45, '#3d1c2c'); g.addColorStop(0.8, '#9a3a24'); g.addColorStop(1, '#e0733a');
+  g.addColorStop(0, '#1d6fe8'); g.addColorStop(0.5, '#4fb0ff'); g.addColorStop(1, '#bff0ff');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND + 2);
   // Low sun.
   const sx = W * 0.5 - cam.x * cam.ppu * 0.08, sy = GROUND * 0.86;
   const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, W * 0.45);
-  sg.addColorStop(0, 'rgba(255,200,120,0.85)'); sg.addColorStop(0.12, 'rgba(240,120,60,0.45)'); sg.addColorStop(1, 'rgba(200,60,30,0)');
+  sg.addColorStop(0, 'rgba(255,255,230,0.95)'); sg.addColorStop(0.1, 'rgba(255,250,200,0.5)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = sg; ctx.fillRect(0, 0, W, GROUND);
   // Far grass stalks (slow parallax).
   layerTx(ctx, 0.3);
   for (let i = 0; i < 26; i++) {
     const x = -16 + i * 1.3 + hash(i) * 0.8, h = 2.6 + hash(i + 40) * 3.4, lean = (hash(i + 9) - 0.5) * 0.8;
     ctx.beginPath(); ctx.moveTo(x - 0.09, 0); ctx.quadraticCurveTo(x + lean * 0.5, h * 0.6, x + lean, h); ctx.quadraticCurveTo(x + lean * 0.5 + 0.06, h * 0.6, x + 0.09, 0);
-    ctx.fillStyle = 'rgba(40,20,30,0.6)'; ctx.fill();
+    ctx.fillStyle = 'rgba(46,150,90,0.55)'; ctx.fill();
   }
   // Mid layer: mushrooms and big leaves.
   layerTx(ctx, 0.6);
   [[-7.5, 2.6, 1.4], [6.8, 3.2, 1.7], [-3.4, 1.4, 0.8], [11, 2.2, 1.2]].forEach(([x, h, r]) => {
-    ctx.fillStyle = '#2a1a1e'; ctx.fillRect(x - r * 0.16, 0, r * 0.32, h);
-    ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.55, 0, 0, Math.PI); ctx.fillStyle = '#4a1a18'; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.12, 0, 0, Math.PI * 2); ctx.fillStyle = '#2a0e0c'; ctx.fill();
-    for (let k = 0; k < 4; k++) ellipse(ctx, x - r * 0.6 + k * r * 0.4, h + r * (0.25 + 0.1 * (k % 2)), r * 0.16, r * 0.1, 'rgba(200,120,90,0.35)');
+    ctx.fillStyle = '#f3e2c4'; ctx.fillRect(x - r * 0.16, 0, r * 0.32, h); ctx.strokeStyle = '#0a0a12'; ctx.lineWidth = 0.05; ctx.strokeRect(x - r * 0.16, 0, r * 0.32, h);
+    ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.55, 0, 0, Math.PI); ctx.fillStyle = '#ff3a2a'; ctx.fill(); ctx.lineWidth = 0.06; ctx.strokeStyle = '#0a0a12'; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.12, 0, 0, Math.PI * 2); ctx.fillStyle = '#b81f14'; ctx.fill();
+    for (let k = 0; k < 4; k++) ellipse(ctx, x - r * 0.6 + k * r * 0.4, h + r * (0.25 + 0.1 * (k % 2)), r * 0.16, r * 0.1, 'rgba(255,255,255,0.95)');
   });
   for (let i = 0; i < 6; i++) {
     const x = -10 + i * 4.2 + hash(i + 3), s = 1.2 + hash(i + 7);
     ctx.save(); ctx.translate(x, 0); ctx.rotate((hash(i + 1) - 0.5) * 0.6);
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 0.7, s * 0.9, 0, s * 2); ctx.quadraticCurveTo(-s * 0.7, s * 0.9, 0, 0);
-    ctx.fillStyle = 'rgba(34,18,24,0.88)'; ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#3fbf4a'; ctx.fill(); ctx.lineWidth = 0.06; ctx.strokeStyle = '#0a0a12'; ctx.stroke(); ctx.restore();
   }
   // Fireflies.
   for (let i = 0; i < 12; i++) {
     const x = -8 + hash(i + 50) * 16 + Math.sin(time * 0.6 + i) * 0.4, y = 1 + hash(i + 60) * 3 + Math.sin(time * 0.9 + i * 2) * 0.25;
     const a = 0.35 + 0.35 * Math.sin(time * 3 + i * 1.7);
-    ellipse(ctx, x, y, 0.14, 0.14, `rgba(255,120,40,${a * 0.3})`); ellipse(ctx, x, y, 0.04, 0.04, `rgba(255,190,110,${a})`);
+    ellipse(ctx, x, y, 0.14, 0.14, `rgba(255,255,200,${a * 0.3})`); ellipse(ctx, x, y, 0.04, 0.04, `rgba(255,255,230,${a})`);
   }
   // Fighting floor: a flat stone slab in the soil.
   cam.worldTx(ctx);
-  ctx.fillStyle = '#4a3324'; ctx.fillRect(-25, -8, 50, 8);
-  ctx.fillStyle = '#7c6a58'; ctx.fillRect(-STAGE_HALF - 1.1, -0.28, (STAGE_HALF + 1.1) * 2, 0.28);
-  ctx.fillStyle = '#9a8670'; ctx.fillRect(-STAGE_HALF - 1.1, -0.05, (STAGE_HALF + 1.1) * 2, 0.05);
+  ctx.fillStyle = '#8a5530'; ctx.fillRect(-25, -8, 50, 8);
+  ctx.fillStyle = '#d08a3e'; ctx.fillRect(-STAGE_HALF - 1.1, -0.3, (STAGE_HALF + 1.1) * 2, 0.3); ctx.lineWidth = 0.05; ctx.strokeStyle = '#0a0a12'; ctx.strokeRect(-STAGE_HALF - 1.1, -0.3, (STAGE_HALF + 1.1) * 2, 0.3);
+  ctx.fillStyle = '#f2b35e'; ctx.fillRect(-STAGE_HALF - 1.1, -0.07, (STAGE_HALF + 1.1) * 2, 0.07);
   for (let i = 0; i < 9; i++) { const x = -STAGE_HALF - 0.6 + i * 0.95; ctx.fillStyle = 'rgba(40,28,20,0.35)'; ctx.fillRect(x, -0.26, 0.02, 0.2); }
   for (let i = 0; i < 30; i++) {
     const x = -14 + i * 0.95 + hash(i + 80) * 0.3;
     if (Math.abs(x) < STAGE_HALF + 1.1) continue;
     const h = 0.4 + hash(i + 90) * 0.6;
     ctx.beginPath(); ctx.moveTo(x - 0.05, 0); ctx.lineTo(x + 0.05, 0); ctx.lineTo(x + (hash(i) - 0.5) * 0.3, h); ctx.closePath();
-    ctx.fillStyle = '#4f7a3c'; ctx.fill();
+    ctx.fillStyle = '#4fd04a'; ctx.fill();
   }
-  for (let i = 0; i < 10; i++) ellipse(ctx, -12 + i * 2.6 + hash(i + 20), -0.6 - hash(i + 30) * 1.2, 0.3, 0.16, 'rgba(120,96,74,0.8)');
+  for (let i = 0; i < 10; i++) ellipse(ctx, -12 + i * 2.6 + hash(i + 20), -0.6 - hash(i + 30) * 1.2, 0.3, 0.16, 'rgba(176,120,70,0.9)');
   // Walls: two twig posts.
   for (const sgn of [-1, 1]) {
     const x = sgn * (STAGE_HALF + 0.75);
@@ -1480,7 +1551,7 @@ function drawForeground(ctx) {
   for (let i = 0; i < 16; i++) {
     const x = -12 + i * 1.6 + hash(i + 100), h = 0.5 + hash(i + 110) * 0.5;
     ctx.beginPath(); ctx.moveTo(x - 0.12, -2.5); ctx.quadraticCurveTo(x, -1.2, x + (hash(i + 5) - 0.5) * 0.6, -1.15 + h);
-    ctx.quadraticCurveTo(x + 0.05, -1.2, x + 0.12, -2.5); ctx.fillStyle = 'rgba(20,30,18,0.9)'; ctx.fill();
+    ctx.quadraticCurveTo(x + 0.05, -1.2, x + 0.12, -2.5); ctx.fillStyle = '#1e7a2a'; ctx.fill();
   }
 }
 
@@ -1512,39 +1583,58 @@ function drawFx(ctx) {
 const hud = {
   bannerText: '', bannerStart: 0, bannerDur: 0, combos: [null, null], calls: [], superText: '', superStart: 0, superFighter: null, flash: 0,
   callout(f, text) { this.calls.push({ f, text, start: now() }); },
+  words: [],
+  word(x, y) {
+    const list = ['POW!', 'CRUNCH!', 'SMASH!', 'WHAM!', 'SNAP!', 'BOOM!', 'CRACK!', 'BAM!'];
+    this.words.push({ x, y, text: list[Math.floor(Math.random() * list.length)], start: now(), rot: (Math.random() - 0.5) * 0.4 });
+  },
   superCall(f, text) { this.superText = text; this.superStart = now(); this.superFighter = f; },
   banner(text, dur) { this.bannerText = text; this.bannerStart = now(); this.bannerDur = dur; },
   combo(isPlayer, hits) { this.combos[isPlayer ? 0 : 1] = { hits, until: now() + 1.1, start: now() }; },
 };
 const now = () => performance.now() / 1000;
-const FONT_D = '"Bowlby One", Impact, "Arial Black", sans-serif';
+const FONT_D = '"Lilita One", "Arial Black", Impact, sans-serif';
 const FONT_U = '"Barlow Condensed", "Arial Narrow", sans-serif';
 
 function drawHud(ctx, dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const p = fight.player, c = fight.cpu;
   if (!p) return;
-  const pad = 10, timerW = 54, barH = 15, top = 10;
+  const pad = 10, timerW = 56, barH = 18, top = 12;
   const barW = (W - pad * 2 - timerW) / 2;
   drawHealth(ctx, p, pad, top, barW, barH, false);
   drawHealth(ctx, c, W - pad - barW, top, barW, barH, true);
   // Timer.
   const secs = Math.max(0, Math.ceil(fight.framesLeft / 60));
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(14,20,17,0.7)'; roundRect(ctx, W / 2 - timerW / 2 + 4, top - 4, timerW - 8, 40, 8); ctx.fill();
-  ctx.font = `26px ${FONT_D}`; ctx.fillStyle = secs <= 10 ? '#f2b33d' : '#efe8d6';
-  ctx.fillText(String(secs), W / 2, top + 17);
-  // Names, round pips, status.
-  ctx.font = `600 14px ${FONT_U}`; ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left'; ctx.fillStyle = '#efe8d6'; ctx.fillText(p.data.name.toUpperCase(), pad, top + barH + 22);
-  ctx.textAlign = 'right'; ctx.fillText(c.data.name.toUpperCase() + ' · CPU', W - pad, top + barH + 22);
-  drawPips(ctx, pad + ctx.measureText(p.data.name.toUpperCase()).width * 0 + barW - 10, top + barH + 17, fight.pWins, true);
-  drawPips(ctx, W - pad - barW + 10, top + barH + 17, fight.cWins, false);
-  drawStatus(ctx, p, pad, top + barH + 38, false);
-  drawStatus(ctx, c, W - pad, top + barH + 38, true);
-  // Venom meters along the bottom of the arena.
-  drawMeter(ctx, p, pad, H - 18, W * 0.38, false);
-  drawMeter(ctx, c, W - pad - W * 0.38, H - 18, W * 0.38, true);
+  ctx.fillStyle = '#0a0a12'; roundRect(ctx, W / 2 - 24, top - 6, 48, 42, 10); ctx.fill();
+  ctx.fillStyle = secs <= 10 ? '#d8262f' : '#26355f'; roundRect(ctx, W / 2 - 21, top - 3, 42, 36, 8); ctx.fill();
+  outlined(ctx, String(secs), W / 2, top + 16, 26, '#fff', 5, 'center');
+  // Names with level badges, round stars, status.
+  const ny = top + barH + 20;
+  levelBadge(ctx, pad + 11, ny, p.lv);
+  outlined(ctx, p.data.name.toUpperCase(), pad + 26, ny + 1, 16, '#fff', 4, 'left');
+  levelBadge(ctx, W - pad - 11, ny, c.lv);
+  outlined(ctx, c.data.name.toUpperCase(), W - pad - 26, ny + 1, 16, '#ffb3b3', 4, 'right');
+  drawPips(ctx, pad + barW - 8, ny, fight.pWins, true);
+  drawPips(ctx, W - pad - barW + 8, ny, fight.cWins, false);
+  drawStatus(ctx, p, pad, ny + 26, false);
+  drawStatus(ctx, c, W - pad, ny + 26, true);
+  // Super meters along the bottom of the arena.
+  drawMeter(ctx, p, pad, H - 20, W * 0.4, false);
+  drawMeter(ctx, c, W - pad - W * 0.4, H - 20, W * 0.4, true);
+  // Comic impact words.
+  for (let i = hud.words.length - 1; i >= 0; i--) {
+    const wd = hud.words[i], k = (now() - wd.start) / 0.75;
+    if (k > 1) { hud.words.splice(i, 1); continue; }
+    const [sx, sy] = cam.toScreen(wd.x, wd.y + k * 0.3);
+    const pop = k < 0.12 ? 0.4 + (k / 0.12) * 0.8 : (k < 0.22 ? 1.2 - (k - 0.12) * 2 : 1);
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(wd.rot); ctx.scale(pop, pop); ctx.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
+    ctx.beginPath();
+    for (let j = 0; j < 24; j++) { const a = j / 24 * Math.PI * 2, r = j % 2 ? 26 : 44; ctx.lineTo(Math.cos(a) * r * 1.35, Math.sin(a) * r * 0.85); }
+    ctx.closePath(); ctx.fillStyle = '#ff3b1f'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0a0a12'; ctx.stroke();
+    outlined(ctx, wd.text, 0, 1, 22, '#ffe14d', 6, 'center');
+    ctx.restore();
+  }
   // Combos.
   const t = now();
   [0, 1].forEach(i => {
@@ -1591,7 +1681,7 @@ function drawHud(ctx, dt) {
     const size = Math.min(54, W / (hud.bannerText.length * 0.62 + 1));
     ctx.font = `${size}px ${FONT_D}`;
     ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1a1206'; ctx.strokeText(hud.bannerText, 0, 0);
-    ctx.fillStyle = hud.bannerText === 'K.O.' || hud.bannerText === 'GUARD BREAK' ? '#e4573f' : '#f2b33d';
+    ctx.fillStyle = hud.bannerText === 'K.O.' || hud.bannerText === 'GUARD BREAK' ? '#ff3b4e' : '#ffc914';
     ctx.fillText(hud.bannerText, 0, 0);
     ctx.restore();
   }
@@ -1607,52 +1697,64 @@ function drawHud(ctx, dt) {
   }
 }
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function outlined(ctx, text, x, y, size, fill, stroke, align) {
+  ctx.font = `${size}px ${FONT_D}`; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = stroke; ctx.strokeStyle = '#0a0a12'; ctx.strokeText(text, x, y + 1.5);
+  ctx.strokeText(text, x, y); ctx.fillStyle = fill; ctx.fillText(text, x, y);
+}
+function levelBadge(ctx, x, y, lv) {
+  ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); } ctx.closePath();
+  ctx.fillStyle = '#ffc914'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0a0a12'; ctx.stroke();
+  ctx.font = `13px ${FONT_D}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3a2200'; ctx.fillText(String(lv), x, y + 1);
+}
 function drawHealth(ctx, f, x, y, w, h, right) {
-  const frac = clamp(f.health / f.data.maxHealth, 0, 1);
-  f.shownHealth = f.shownHealth > f.health ? Math.max(f.health, f.shownHealth - f.data.maxHealth * 0.006) : f.health;
-  const lag = clamp(f.shownHealth / f.data.maxHealth, 0, 1);
-  ctx.fillStyle = 'rgba(14,20,17,0.75)'; roundRect(ctx, x - 2, y - 2, w + 4, h + 4, 5); ctx.fill();
-  const fillX = (fr) => right ? x + w * (1 - fr) : x;
-  ctx.fillStyle = '#efe8d6'; ctx.fillRect(fillX(lag), y, w * lag, h);
-  ctx.fillStyle = frac > 0.3 ? '#8fd36a' : '#e4573f';
-  if (f.poisonFrames > 0) ctx.fillStyle = '#b5d14a';
-  ctx.fillRect(fillX(frac), y, w * frac, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(fillX(frac), y, w * frac, h * 0.4);
-  // Guard bar under health.
-  const g = clamp(f.guard / MAX_GUARD, 0, 1);
-  ctx.fillStyle = 'rgba(14,20,17,0.75)'; ctx.fillRect(x, y + h + 3, w, 4);
-  ctx.fillStyle = g < 0.3 ? '#e4573f' : '#7fb2e0'; ctx.fillRect(right ? x + w * (1 - g) : x, y + h + 3, w * g, 4);
+  const mh = f.maxHealth, frac = clamp(f.health / mh, 0, 1);
+  f.shownHealth = f.shownHealth > f.health ? Math.max(f.health, f.shownHealth - mh * 0.006) : f.health;
+  const lag = clamp(f.shownHealth / mh, 0, 1);
+  ctx.fillStyle = '#0a0a12'; roundRect(ctx, x - 3, y - 3, w + 6, h + 6, 9); ctx.fill();
+  ctx.save(); roundRect(ctx, x, y, w, h, 6); ctx.clip();
+  ctx.fillStyle = '#3b1420'; ctx.fillRect(x, y, w, h);
+  const fx0 = fr => right ? x + w * (1 - fr) : x;
+  ctx.fillStyle = '#fff'; ctx.fillRect(fx0(lag), y, w * lag, h);
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  if (f.isPlayer) { g.addColorStop(0, '#8dff7a'); g.addColorStop(1, '#1fae3a'); } else { g.addColorStop(0, '#ff8a8a'); g.addColorStop(1, '#d11f2f'); }
+  ctx.fillStyle = f.poisonFrames > 0 ? '#c6e43a' : g; ctx.fillRect(fx0(frac), y, w * frac, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(x, y + 2, w, h * 0.28);
+  ctx.restore();
+  outlined(ctx, String(Math.max(0, Math.ceil(f.health))), right ? x + w - 6 : x + 6, y + h / 2 + 1, 15, '#fff', 4, right ? 'right' : 'left');
+  const gd = clamp(f.guard / MAX_GUARD, 0, 1);
+  ctx.fillStyle = '#0a0a12'; ctx.fillRect(x, y + h + 3, w, 5);
+  ctx.fillStyle = gd < 0.3 ? '#ff3b4e' : '#5fd0ff'; ctx.fillRect(right ? x + w * (1 - gd) : x, y + h + 4, w * gd, 3);
 }
 function drawPips(ctx, x, y, wins, fromRight) {
   for (let i = 0; i < ROUNDS_TO_WIN; i++) {
-    const px = fromRight ? x - i * 14 : x + i * 14;
-    ctx.beginPath(); ctx.arc(px, y, 5, 0, Math.PI * 2);
-    ctx.fillStyle = i < wins ? '#f2b33d' : 'rgba(14,20,17,0.7)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(239,232,214,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+    const px = fromRight ? x - i * 18 : x + i * 18;
+    ctx.beginPath();
+    for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? 3.6 : 8; ctx.lineTo(px + Math.cos(a) * r, y + Math.sin(a) * r); }
+    ctx.closePath(); ctx.fillStyle = i < wins ? '#ffc914' : '#26355f'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#0a0a12'; ctx.stroke();
   }
 }
 function drawStatus(ctx, f, x, y, right) {
   const tags = [];
-  if (f.poisonFrames > 0) tags.push(['POISON', '#b5d14a']);
-  if (f.slowFrames > 0) tags.push(['SLOW', '#7fb2e0']);
-  ctx.font = `700 12px ${FONT_U}`; ctx.textBaseline = 'alphabetic';
+  if (f.poisonFrames > 0) tags.push(['POISON', '#8fd61a']);
+  if (f.slowFrames > 0) tags.push(['SLOWED', '#2f8cff']);
   let cx = x;
   for (const [t, col] of tags) {
-    const w = ctx.measureText(t).width + 10;
-    const bx = right ? cx - w : cx;
-    ctx.fillStyle = 'rgba(14,20,17,0.7)'; roundRect(ctx, bx, y - 12, w, 16, 4); ctx.fill();
-    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(t, bx + 5, y);
-    cx = right ? cx - w - 4 : cx + w + 4;
+    ctx.font = `12px ${FONT_D}`; const w = ctx.measureText(t).width + 12, bx = right ? cx - w : cx;
+    ctx.fillStyle = '#0a0a12'; roundRect(ctx, bx - 2, y - 10, w + 4, 20, 6); ctx.fill();
+    ctx.fillStyle = col; roundRect(ctx, bx, y - 8, w, 16, 5); ctx.fill();
+    outlined(ctx, t, bx + w / 2, y, 12, '#fff', 3, 'center');
+    cx = right ? cx - w - 6 : cx + w + 6;
   }
 }
 function drawMeter(ctx, f, x, y, w, right) {
   const k = f.meter / MAX_METER, full = f.meter >= MAX_METER;
-  ctx.fillStyle = 'rgba(14,20,17,0.75)'; roundRect(ctx, x - 2, y - 2, w + 4, 12, 4); ctx.fill();
-  ctx.fillStyle = full ? `rgba(192,98,224,${0.75 + 0.25 * Math.sin(now() * 10)})` : '#8d4aa6';
-  ctx.fillRect(right ? x + w * (1 - k) : x, y, w * k, 8);
-  ctx.font = `700 11px ${FONT_U}`; ctx.fillStyle = full ? '#e8b6ff' : '#b9a9bf'; ctx.textBaseline = 'bottom';
-  ctx.textAlign = right ? 'right' : 'left';
-  ctx.fillText(full ? 'VENOM FULL' : 'VENOM', right ? x + w : x, y - 4);
+  ctx.fillStyle = '#0a0a12'; roundRect(ctx, x - 3, y - 3, w + 6, 14, 7); ctx.fill();
+  ctx.fillStyle = '#1b1240'; roundRect(ctx, x, y, w, 8, 4); ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + 8); g.addColorStop(0, '#e2a6ff'); g.addColorStop(1, '#8a2be2');
+  ctx.fillStyle = g; ctx.fillRect(right ? x + w * (1 - k) : x, y, w * k, 8);
+  if (full) { ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.25 * Math.sin(now() * 12)})`; ctx.fillRect(x, y, w, 8); }
+  outlined(ctx, full ? 'SUPER READY!' : 'SUPER', right ? x + w : x, y - 10, 13, full ? '#ffe14d' : '#d9b8ff', 3.5, right ? 'right' : 'left');
 }
 
 function renderFight(dt, time) {
@@ -1829,61 +1931,242 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { if (e.code === 'Space') { keysDown.delete('block'); input.setBlock(false); } });
 
-// ---------- Menus ----------
-const selectEl = document.getElementById('select'), resultEl = document.getElementById('result'), pauseEl = document.getElementById('pauseMenu');
-const pauseBtn = document.getElementById('pauseBtn');
-let chosen = ROSTER[0], lastCpu = null, paused = false;
-const DEMO_MODE = location.hash === '#demo';
+// ---------- Save data and progression ----------
+const RARITY = {
+  rare: ['RARE', '#2fd35a'], super: ['SUPER RARE', '#2f8cff'], epic: ['EPIC', '#b44dff'], mythic: ['MYTHIC', '#ff3b4e'], legendary: ['LEGENDARY', '#ffb800'],
+};
+// Total trophies needed to unlock each bug (about 3, 6 and 10 wins for the last three).
+const BUG_META = {
+  'Ant': ['rare', 0], 'Roach': ['rare', 0], 'Fly': ['rare', 0], 'Bee': ['super', 0], 'Beetle': ['super', 0], 'Termite': ['super', 0],
+  'Millipede': ['epic', 0], 'Spider': ['epic', 24], 'Stink Bug': ['mythic', 48], 'Mantis': ['legendary', 80],
+};
+const MAX_LV = 7, POWER_STEP = 0.06, BOX_WINS = 3;
+function today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function freshSave() { return { v: 1, coins: 150, xp: 0, level: 1, trophies: {}, lv: {}, sel: 'Ant', daily: '', box: 0, boxes: 0, wins: 0, sound: true }; }
+function loadSave() {
+  const d = freshSave();
+  try {
+    const s = JSON.parse(localStorage.getItem('bugfighter.save') || 'null');
+    if (s && s.v === 1) return Object.assign(d, s);
+    const oldWins = parseInt(localStorage.getItem('bugfighter.wins') || '0', 10) || 0;
+    if (oldWins) d.trophies.Ant = oldWins * 8;
+  } catch (e) {}
+  return d;
+}
+const save = loadSave();
+function persist() { try { localStorage.setItem('bugfighter.save', JSON.stringify(save)); } catch (e) {} }
 
-function renderRoster() {
-  const wins = Progress.wins;
-  document.getElementById('winsChip').textContent = wins === 1 ? '1 win' : `${wins} wins`;
-  const root = document.getElementById('roster');
-  root.innerHTML = '';
+const Meta = {
+  trophies: b => save.trophies[b.name] || 0,
+  total: () => ROSTER.reduce((a, b) => a + Meta.trophies(b), 0),
+  lv: b => save.lv[b.name] || 1,
+  rarity: b => RARITY[BUG_META[b.name][0]],
+  unlockAt: b => BUG_META[b.name][1],
+  unlocked: b => Meta.total() >= BUG_META[b.name][1],
+  upgradeCost: b => Meta.lv(b) >= MAX_LV ? 0 : 100 * Meta.lv(b),
+  power: lv => 1 + POWER_STEP * (lv - 1),
+  xpNeed: level => 100 * level,
+  // The CPU gets stronger as this bug climbs the trophy ladder.
+  cpuLevel: b => clamp(1 + Math.floor(Meta.trophies(b) / 30), 1, MAX_LV),
+  aiLevel: b => clamp(Math.floor(Meta.trophies(b) / 20), 0, 4),
+  dailyReady: () => save.daily !== today(),
+  matchResult(b, won, perfects) {
+    const before = { trophies: Meta.trophies(b), total: Meta.total(), level: save.level, xp: save.xp, coins: save.coins, box: save.box };
+    const dT = won ? 8 + 2 * perfects : -Math.min(4, before.trophies);
+    save.trophies[b.name] = before.trophies + dT;
+    const coins = won ? 40 + 10 * perfects : 12, xp = won ? 30 : 12;
+    save.coins += coins; save.xp += xp;
+    let levelUps = 0;
+    while (save.xp >= Meta.xpNeed(save.level)) { save.xp -= Meta.xpNeed(save.level); save.level++; levelUps++; save.coins += 100; }
+    let boxEarned = false;
+    if (won) { save.wins++; save.box++; if (save.box >= BOX_WINS) { save.box = 0; save.boxes++; boxEarned = true; } }
+    const unlocked = ROSTER.filter(x => Meta.unlockAt(x) > before.total && Meta.unlockAt(x) <= Meta.total());
+    persist();
+    return { before, dT, coins, xp, levelUps, boxEarned, unlocked };
+  },
+  openBox() { if (save.boxes <= 0) return 0; save.boxes--; const c = 60 + Math.floor(Math.random() * 10) * 10; save.coins += c; persist(); return c; },
+  claimDaily() { if (!Meta.dailyReady()) return 0; save.daily = today(); save.coins += 80; persist(); return 80; },
+  upgrade(b) { const c = Meta.upgradeCost(b); if (!c || save.coins < c) return false; save.coins -= c; save.lv[b.name] = Meta.lv(b) + 1; persist(); return true; },
+};
+
+// ---------- Icons ----------
+const ICONS = {
+  coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc914" stroke="#0a0a12" stroke-width="2.5"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#c98a00" stroke-width="2"/><path d="M8 8.5a5 5 0 0 1 4-2.2" stroke="#fff6b0" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24"><path d="M6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3" fill="none" stroke="#0a0a12" stroke-width="2.4"/><path d="M6 3h12v4a6 6 0 0 1-12 0z" fill="#ffc914" stroke="#0a0a12" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 13h4v4h3v4H7v-4h3z" fill="#ffc914" stroke="#0a0a12" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+  box: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="15" rx="3" fill="#b45cff" stroke="#0a0a12" stroke-width="2.2"/><rect x="2" y="9" width="20" height="4" fill="#ffc914" stroke="#0a0a12" stroke-width="2"/><rect x="10" y="5" width="4" height="10" rx="1" fill="#ffc914" stroke="#0a0a12" stroke-width="2"/></svg>',
+  gift: '<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#ff4a5c" stroke="#0a0a12" stroke-width="2.2"/><rect x="3" y="7" width="18" height="4" rx="1" fill="#ff6b7a" stroke="#0a0a12" stroke-width="2"/><path d="M12 7v14" stroke="#ffc914" stroke-width="3"/><path d="M12 7c-2-4-6-3-5 0zM12 7c2-4 6-3 5 0z" fill="#ffc914" stroke="#0a0a12" stroke-width="1.8"/></svg>',
+  bug: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6" ry="7" fill="#ff4a3d" stroke="#0a0a12" stroke-width="2.2"/><circle cx="12" cy="6" r="3.5" fill="#2a1a1a" stroke="#0a0a12" stroke-width="2"/><path d="M6 11l-4-2M6 15H2M6 19l-3 2M18 11l4-2M18 15h4M18 19l3 2M10 3L8 1M14 3l2-2" stroke="#0a0a12" stroke-width="2" stroke-linecap="round"/><path d="M12 8v13" stroke="#0a0a12" stroke-width="1.6"/></svg>',
+  sound: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff" stroke="#0a0a12" stroke-width="2" stroke-linejoin="round"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+  mute: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff" stroke="#0a0a12" stroke-width="2" stroke-linejoin="round"/><path d="M16 9l5 6M21 9l-5 6" stroke="#ff4a5c" stroke-width="2.6" stroke-linecap="round"/></svg>',
+};
+function fillIcons(root) { (root || document).querySelectorAll('[data-ico]').forEach(el => { el.innerHTML = ICONS[el.dataset.ico]; }); }
+
+// ---------- Screens ----------
+const $ = id => document.getElementById(id);
+const pauseEl = $('pauseMenu'), pauseBtn = $('pauseBtn'), vsEl = $('vs');
+const MENU_SCREENS = ['home', 'roster', 'detail', 'result'];
+const DEMO_MODE = location.hash === '#demo';
+let chosen = ROSTER.find(b => b.name === save.sel) || ROSTER[0];
+if (!Meta.unlocked(chosen)) chosen = ROSTER[0];
+let viewing = chosen, lastCpu = ROSTER[1], paused = false, resState = S.Victory;
+sfx.on = save.sound !== false;
+const fmt = n => n.toLocaleString('en-US');
+const menuOpen = () => MENU_SCREENS.some(s => !$(s).hidden);
+function show(id) { MENU_SCREENS.forEach(s => { $(s).hidden = s !== id; }); }
+let toastTimer = 0;
+function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 1800); }
+function tween(el, from, to, ms) {
+  const t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / ms); el.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function setRarity(el, b) { const [label, col] = Meta.rarity(b); el.textContent = label; el.style.background = col; }
+
+function showHome() {
+  fight.stop(); pauseBtn.hidden = true; paused = false; pauseEl.hidden = true; vsEl.hidden = true;
+  show('home'); refreshHome();
+}
+function refreshHome() {
+  $('hLevel').textContent = save.level;
+  $('hXp').style.width = `${100 * save.xp / Meta.xpNeed(save.level)}%`;
+  $('hTro').textContent = fmt(Meta.total()); $('hCoins').textContent = fmt(save.coins);
+  setRarity($('hRar'), chosen); $('hName').textContent = chosen.name.toUpperCase();
+  $('hLv').textContent = `LV ${Meta.lv(chosen)}`; $('hBugTro').textContent = fmt(Meta.trophies(chosen));
+  $('dailyDot').hidden = !Meta.dailyReady();
+  $('boxLabel').textContent = save.boxes > 0 ? 'OPEN!' : `${save.box}/${BOX_WINS}`;
+  $('boxDot').hidden = save.boxes <= 0; $('boxDot').textContent = save.boxes;
+  $('boxBtn').classList.toggle('glow', save.boxes > 0);
+  $('soundLabel').textContent = sfx.on ? 'SOUND' : 'MUTED';
+  $('soundBtn').querySelector('.ico').innerHTML = ICONS[sfx.on ? 'sound' : 'mute'];
+}
+function showRoster() {
+  show('roster'); $('rTro').textContent = fmt(Meta.total());
+  const grid = $('rosterGrid'); grid.innerHTML = '';
   ROSTER.forEach(b => {
-    const unlocked = Progress.unlocked(b);
+    const open = Meta.unlocked(b);
     const el = document.createElement('button');
-    el.className = 'pick' + (b === chosen ? ' sel' : '') + (unlocked ? '' : ' locked');
-    el.setAttribute('aria-pressed', b === chosen ? 'true' : 'false');
-    const cv = document.createElement('canvas');
-    const info = document.createElement('div');
-    info.style.minWidth = '0';
-    info.innerHTML = unlocked
-      ? `<b>${b.name}</b><span>${b.tagline}</span><em>${b.maxHealth} HP${b.specialClass ? ' · special class' : ''}</em>`
-      : `<b>${b.name}</b><span>Locked</span><em>Win ${b.unlockWins} fights</em>`;
-    el.append(cv, info);
-    el.addEventListener('click', () => { if (!unlocked) return; chosen = b; renderRoster(); });
-    root.appendChild(el);
-    drawPortrait(cv, b, !unlocked);
+    el.className = 'bcard' + (open ? '' : ' locked') + (b === chosen ? ' sel' : '');
+    el.style.setProperty('--rc', Meta.rarity(b)[1]);
+    el.innerHTML = `<canvas></canvas><span class="nm">${b.name.toUpperCase()}</span>`
+      + (open ? `<span class="lvTag">LV ${Meta.lv(b)}</span><span class="tr"><span class="ico">${ICONS.trophy}</span>${Meta.trophies(b)}</span>`
+        : `<span class="lock">UNLOCKS AT ${Meta.unlockAt(b)}<span class="ico" style="width:16px;height:16px;vertical-align:-2px;margin-left:3px">${ICONS.trophy}</span></span>`);
+    el.addEventListener('click', () => { viewing = b; showDetail(); });
+    grid.appendChild(el);
+    const cv = el.querySelector('canvas');
+    requestAnimationFrame(() => { const r = cv.getBoundingClientRect(); drawPortrait(cv, b, !open, r.width, r.height, 1, 0.4); });
   });
-  if (!Progress.unlocked(chosen)) chosen = ROSTER[0];
 }
-function drawPortrait(cv, b, silhouette, w, h, facing, time, state) {
-  w = w || 56; h = h || 72;
-  if (cv.width !== Math.round(w * DPR)) { cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR); }
-  const ctx = cv.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-  const ppu = Math.min(h / 2.25, w / 1.6);
-  ctx.setTransform(DPR * ppu, 0, 0, -DPR * ppu, DPR * (w / 2 - (facing || 1) * 0.1 * ppu), DPR * (h - 5));
-  const f = { data: b, facing: facing || 1, state: state || S.Idle, frame: 0, poisonFrames: 0, slowFrames: 0, flash: 0, isPlayer: (facing || 1) > 0 };
-  drawBug(ctx, f, time || 0, { silhouette });
+// Stat bars are scaled against the strongest bug in the roster at max level.
+const STAT_MAX = (() => {
+  const top = Meta.power(MAX_LV);
+  return {
+    hp: Math.max(...ROSTER.map(b => b.maxHealth)) * top,
+    spd: Math.max(...ROSTER.map(b => b.walkSpeed)),
+    dmg: Math.max(...ROSTER.map(b => (b.PL.damage + b.PH.damage + b.KL.damage + b.KH.damage) / 4)) * top,
+    reach: Math.max(...ROSTER.map(b => b.range)),
+  };
+})();
+function showDetail() {
+  show('detail');
+  const b = viewing, lv = Meta.lv(b), p = Meta.power(lv), open = Meta.unlocked(b);
+  $('dName').textContent = b.name.toUpperCase(); $('dCoins').textContent = fmt(save.coins);
+  setRarity($('dRar'), b); $('dLv').textContent = lv >= MAX_LV ? 'MAX LV' : `LV ${lv}`; $('dTag').textContent = b.tagline;
+  const dmg = (b.PL.damage + b.PH.damage + b.KL.damage + b.KH.damage) / 4;
+  const rows = [['HEALTH', b.maxHealth * p, STAT_MAX.hp, true], ['POWER', dmg * p, STAT_MAX.dmg, true], ['SPEED', b.walkSpeed, STAT_MAX.spd, false], ['REACH', b.range, STAT_MAX.reach, false]];
+  $('dStats').innerHTML = rows.map(([n, v, m, up]) => `<div class="stat"><span>${n}</span><span class="bar"><i class="${up && lv > 1 ? 'up' : ''}" style="width:${Math.round(100 * v / m)}%"></i></span><span>${n === 'SPEED' || n === 'REACH' ? v.toFixed(1) : Math.round(v)}</span></div>`).join('');
+  $('dMoves').innerHTML = [b.SA, b.SB, b.SU].map((m, i) => `<div class="mv"><span>${m.name}<small>Trace: ${GESTURE_NAMES[m.gesture]}${m.unblockable ? ' · unblockable' : ''}${m.armored ? ' · armored' : ''}</small></span><span class="mvTag${i === 2 ? ' super' : ''}">${i === 2 ? 'SUPER' : 'SPECIAL'}</span></div>`).join('');
+  const cost = Meta.upgradeCost(b), up = $('upgradeBtn'), sel = $('selectBtn');
+  up.innerHTML = cost ? `UPGRADE <span class="ico">${ICONS.coin}</span>${cost}` : 'MAX LEVEL';
+  up.disabled = !open || !cost || save.coins < cost;
+  sel.textContent = !open ? `LOCKED` : (b === chosen ? 'SELECTED' : 'SELECT');
+  sel.disabled = !open || b === chosen;
 }
-document.getElementById('fightBtn').addEventListener('click', () => {
-  sfx.init();
+function beginMatch() {
+  show(null); $('result').hidden = true;
   lastCpu = ROSTER[Math.floor(Math.random() * ROSTER.length)];
-  beginMatch();
+  $('vsPName').textContent = chosen.name.toUpperCase(); $('vsCName').textContent = lastCpu.name.toUpperCase();
+  $('vsPLv').textContent = `YOU · LV ${Meta.lv(chosen)}`; $('vsCLv').textContent = `CPU · LV ${Meta.cpuLevel(chosen)}`;
+  $('vsTag').textContent = `${chosen.tagline} vs ${lastCpu.tagline.toLowerCase()}`;
+  vsEl.hidden = false; sfx.init(); sfx.fight();
+  clearTimeout(vsTimer); vsTimer = setTimeout(startFromVs, DEMO_MODE ? 300 : 1900);
+}
+let vsTimer = 0;
+function startFromVs() {
+  if (vsEl.hidden) return;
+  clearTimeout(vsTimer); vsEl.hidden = true;
+  fight.startMatch(chosen, lastCpu, { pLv: Meta.lv(chosen), cLv: Meta.cpuLevel(chosen), ai: Meta.aiLevel(chosen) });
+  input.bind(fight.player);
+  pauseBtn.hidden = false;
+}
+vsEl.addEventListener('click', startFromVs);
+function drawVs(time) {
+  const p = $('vsP'), c = $('vsC'), r = p.getBoundingClientRect(); if (r.width < 2) return;
+  drawPortrait(p, chosen, false, r.width, r.height, 1, time);
+  drawPortrait(c, lastCpu, false, r.width, r.height, -1, time);
+}
+fight.onMatchEnd = won => {
+  pauseBtn.hidden = true;
+  if (DEMO_MODE) { setTimeout(() => { chosen = ROSTER[Math.floor(Math.random() * ROSTER.length)]; beginMatch(); }, 1500); return; }
+  const r = Meta.matchResult(chosen, won, fight.perfects);
+  setTimeout(() => showResult(won, r), 400);
+};
+function showResult(won, r) {
+  show('result'); resState = won ? S.Victory : S.Hitstun;
+  const t = $('resTitle'); t.textContent = won ? 'VICTORY!' : 'DEFEAT'; t.className = won ? 'win' : 'lose';
+  $('resSub').textContent = `${chosen.name} vs ${lastCpu.name} · ${fight.pWins}–${fight.cWins}`;
+  tween($('resTro'), r.before.trophies, Meta.trophies(chosen), 900);
+  const dt = $('resTroD'); dt.textContent = (r.dT >= 0 ? '+' : '') + r.dT; dt.className = 'delta' + (r.dT < 0 ? ' neg' : '');
+  $('resLevel').textContent = save.level; $('resXpD').textContent = `+${r.xp} XP`;
+  const bar = $('resXp'); bar.style.transition = 'none'; bar.style.width = `${100 * r.before.xp / Meta.xpNeed(r.before.level)}%`;
+  requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ''; bar.style.width = `${100 * save.xp / Meta.xpNeed(save.level)}%`; }));
+  tween($('resCoins'), r.before.coins, save.coins, 900); $('resCoinsD').textContent = `+${save.coins - r.before.coins}`;
+  const filled = r.boxEarned ? BOX_WINS : save.box;
+  $('resPips').innerHTML = Array.from({ length: BOX_WINS }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
+  $('resBoxTxt').textContent = r.boxEarned ? 'BOX EARNED!' : `${BOX_WINS - save.box} WIN${BOX_WINS - save.box === 1 ? '' : 'S'} TO A BOX`;
+  const notes = [];
+  if (r.unlocked.length) notes.push(`NEW FIGHTER: ${r.unlocked.map(b => b.name.toUpperCase()).join(', ')}!`);
+  if (r.levelUps) notes.push(`LEVEL UP! +${100 * r.levelUps} COINS`);
+  if (!notes.length && fight.perfects) notes.push('PERFECT ROUND BONUS!');
+  $('resNote').textContent = notes.join(' · ');
+  if (won) { sfx.ok(); setTimeout(() => sfx.ok(), 250); } else sfx.bad();
+}
+function openBoxModal() {
+  if (save.boxes <= 0) { toast(`Win ${BOX_WINS - save.box} more ${BOX_WINS - save.box === 1 ? 'fight' : 'fights'} to earn a Bug Box`); return; }
+  $('boxModal').hidden = false; $('crate').className = 'crate'; $('boxPrize').hidden = true; $('boxCollect').hidden = true; $('boxHint').hidden = false;
+  $('boxTitle').textContent = save.boxes > 1 ? `BUG BOX ×${save.boxes}` : 'BUG BOX';
+}
+function crackBox() {
+  if ($('crate').classList.contains('open')) return;
+  const c = Meta.openBox(); if (!c) return;
+  sfx.init(); sfx.guardBreak(); haptics(true);
+  $('crate').classList.add('open'); $('boxHint').hidden = true;
+  setTimeout(() => { $('boxPrize').hidden = false; tween($('boxPrizeN'), 0, c, 600); $('boxCollect').hidden = false; sfx.ok(); }, 320);
+}
+$('crate').addEventListener('click', crackBox);
+$('crate').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') crackBox(); });
+$('boxCollect').addEventListener('click', () => { $('boxModal').hidden = true; refreshHome(); if (save.boxes > 0) openBoxModal(); });
+$('playBtn').addEventListener('click', () => { sfx.init(); beginMatch(); });
+$('rosterBtn').addEventListener('click', () => { sfx.init(); showRoster(); });
+$('rosterBack').addEventListener('click', showHome);
+$('detailBack').addEventListener('click', showRoster);
+$('dailyBtn').addEventListener('click', () => {
+  sfx.init();
+  const c = Meta.claimDaily();
+  if (c) { toast(`Daily reward: +${c} coins!`); sfx.ok(); } else toast('Daily reward claimed. Come back tomorrow!');
+  refreshHome();
 });
-document.getElementById('rematchBtn').addEventListener('click', () => { sfx.init(); beginMatch(); });
-document.getElementById('changeBtn').addEventListener('click', () => { fight.stop(); showSelect(); });
-document.getElementById('soundBtn').addEventListener('click', e => {
-  sfx.on = !sfx.on; e.currentTarget.textContent = sfx.on ? 'Sound on' : 'Sound off';
-  try { localStorage.setItem('bugfighter.sound', sfx.on ? '1' : '0'); } catch (_) {}
-  if (sfx.on) { sfx.init(); sfx.ok(); }
+$('boxBtn').addEventListener('click', () => { sfx.init(); openBoxModal(); });
+$('soundBtn').addEventListener('click', () => { sfx.on = !sfx.on; save.sound = sfx.on; persist(); if (sfx.on) { sfx.init(); sfx.ok(); } refreshHome(); });
+$('upgradeBtn').addEventListener('click', () => {
+  if (Meta.upgrade(viewing)) { sfx.init(); sfx.ok(); haptics(true); toast(`${viewing.name} is now level ${Meta.lv(viewing)}!`); }
+  showDetail();
 });
-try { if (localStorage.getItem('bugfighter.sound') === '0') { sfx.on = false; document.getElementById('soundBtn').textContent = 'Sound off'; } } catch (_) {}
+$('selectBtn').addEventListener('click', () => { if (!Meta.unlocked(viewing)) return; chosen = viewing; save.sel = chosen.name; persist(); showHome(); });
+$('homeBtn').addEventListener('click', showHome);
+$('againBtn').addEventListener('click', () => { sfx.init(); beginMatch(); });
 pauseBtn.addEventListener('click', () => setPaused(true));
-document.getElementById('resumeBtn').addEventListener('click', () => setPaused(false));
-document.getElementById('quitBtn').addEventListener('click', () => { setPaused(false); fight.stop(); showSelect(); });
+$('resumeBtn').addEventListener('click', () => setPaused(false));
+$('quitBtn').addEventListener('click', () => { setPaused(false); showHome(); });
 function setPaused(v) {
   if (fight.phase === Phase.Inactive || fight.phase === Phase.MatchEnd) v = false;
   paused = v; pauseEl.hidden = !v;
@@ -1891,45 +2174,21 @@ function setPaused(v) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && fight.phase !== Phase.Inactive && fight.phase !== Phase.MatchEnd) setPaused(true); });
 
-function showSelect() { resultEl.hidden = true; pauseEl.hidden = true; pauseBtn.hidden = true; selectEl.hidden = false; renderRoster(); }
-const vsEl = document.getElementById('vs');
-let vsTimer = 0;
-function beginMatch() {
-  selectEl.hidden = true; resultEl.hidden = true;
-  document.getElementById('vsPName').textContent = chosen.name.toUpperCase();
-  document.getElementById('vsCName').textContent = lastCpu.name.toUpperCase();
-  document.getElementById('vsTag').textContent = `${chosen.tagline} vs ${lastCpu.tagline.toLowerCase()}`;
-  vsEl.hidden = false;
-  clearTimeout(vsTimer);
-  vsTimer = setTimeout(startFromVs, DEMO_MODE ? 300 : 1900);
+
+function drawPortrait(cv, b, silhouette, w, h, facing, time, state, pedestal) {
+  w = w || 56; h = h || 72;
+  if (cv.width !== Math.round(w * DPR)) { cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  const ppu = Math.min(h / 2.25, w / 1.6);
+  ctx.setTransform(DPR * ppu, 0, 0, -DPR * ppu, DPR * (w / 2 - (facing || 1) * 0.1 * ppu), DPR * (h - 5));
+  const f = { data: b, facing: facing || 1, state: state || S.Idle, frame: 0, poisonFrames: 0, slowFrames: 0, flash: 0, isPlayer: (facing || 1) > 0 };
+  if (pedestal) {
+    ctx.beginPath(); ctx.ellipse(0.1 * (facing || 1), -0.02, 0.85, 0.2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10,10,18,0.35)'; ctx.fill(); ctx.lineWidth = 0.05; ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.stroke();
+  }
+  drawBug(ctx, f, time || 0, { silhouette, noShadow: !!pedestal });
 }
-function startFromVs() {
-  if (vsEl.hidden) return;
-  clearTimeout(vsTimer); vsEl.hidden = true;
-  fight.startMatch(chosen, lastCpu);
-  input.bind(fight.player);
-  pauseBtn.hidden = false;
-}
-vsEl.addEventListener('click', startFromVs);
-function drawVs(time) {
-  const p = document.getElementById('vsP'), c = document.getElementById('vsC');
-  const r = p.getBoundingClientRect(); if (r.width < 2) return;
-  drawPortrait(p, chosen, false, r.width, r.height, 1, time);
-  drawPortrait(c, lastCpu, false, r.width, r.height, -1, time);
-}
-fight.onMatchEnd = won => {
-  pauseBtn.hidden = true;
-  const wins = Progress.wins;
-  const t = document.getElementById('resultTitle');
-  t.textContent = won ? 'YOU WIN' : 'YOU LOSE'; t.className = won ? 'win' : 'lose';
-  document.getElementById('resultInfo').textContent = `${fight.player.data.name} vs ${fight.cpu.data.name} · ${fight.pWins}–${fight.cWins} · ${wins} total ${wins === 1 ? 'win' : 'wins'}`;
-  const newly = won ? ROSTER.filter(b => b.unlockWins === wins && b.unlockWins > 0) : [];
-  const next = ROSTER.filter(b => b.unlockWins > wins).sort((a, b) => a.unlockWins - b.unlockWins)[0];
-  document.getElementById('unlock').textContent = newly.length ? `New bug unlocked: ${newly.map(b => b.name).join(', ')}!`
-    : (next ? `${next.unlockWins - wins} more ${next.unlockWins - wins === 1 ? 'win' : 'wins'} to unlock ${next.name}` : 'Every bug unlocked');
-  resultEl.hidden = false;
-  if (DEMO_MODE) setTimeout(() => { lastCpu = ROSTER[Math.floor(Math.random() * ROSTER.length)]; chosen = ROSTER[Math.floor(Math.random() * ROSTER.length)]; beginMatch(); }, 2500);
-};
 
 // ---------- Sizing + main loop ----------
 function resize() {
@@ -1957,20 +2216,20 @@ function frame(t) {
     fx.update(dt);
   }
   const time = t / 1000;
-  renderFight(paused ? 0 : dt, time);
-  renderZone();
-  updateCards();
+  if (!menuOpen()) { renderFight(paused ? 0 : dt, time); renderZone(); updateCards(); }
   if (!vsEl.hidden) drawVs(time);
+  const anim = (id, bug, state) => { const cv = $(id), r = cv.getBoundingClientRect(); if (r.width > 2 && r.height > 2) drawPortrait(cv, bug, false, r.width, r.height, 1, time, state, true); };
+  if (!$('home').hidden) anim('homeBug', chosen, (time % 7) < 1.6 ? S.Victory : S.Idle);
+  if (!$('detail').hidden) anim('detailBug', viewing, S.Idle);
+  if (!$('result').hidden) anim('resBug', chosen, resState);
   requestAnimationFrame(frame);
 }
 
 resize();
-renderRoster();
-// Idle background behind the menu: two bugs facing off.
+fillIcons();
 fight.startMatch(ROSTER[0], ROSTER[3]); fight.stop(); hud.bannerText = '';
 input.bind(fight.player);
-if (DEMO_MODE) { lastCpu = ROSTER[1]; beginMatch(); }
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => renderRoster());
+if (DEMO_MODE) beginMatch(); else showHome();
 requestAnimationFrame(frame);
-window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Progress };
+window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Meta, save, showRoster, showDetail, showResult, openBoxModal, showHome };
 </script>

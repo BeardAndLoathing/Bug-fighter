@@ -8,7 +8,10 @@ gesture recognizer as the C# code. Open `web/index.html` in a browser.
 - Extras over the Unity build: sound effects, a pause menu, trailing health bars and status tags.
   Projectiles keep flying after a KO instead of freezing in mid-air.
 - `index.html#demo` runs endless CPU vs CPU matches (attract mode / soak test).
-- Wins are saved in the browser's localStorage (`bugfighter.wins`), separate from the Unity PlayerPrefs.
+- Progression (saved in localStorage as `bugfighter.save`): trophies per bug (win +8, perfect round +2, loss -4),
+  trophy unlocks (Spider 24, Stink Bug 48, Mantis 80), player XP and levels, coins, fighter upgrades to level 7
+  (+6% health and damage per level), a Bug Box every 3 wins and a daily reward. The CPU's level and AI scale with your trophies.
+- Screens: home lobby, fighter gallery, fighter details with stats and moves, VS intro, results with rewards, box opening.
 
 ## Setup (about 5 minutes)
 1. Create a project in Unity 6 (or 2022.3 LTS) with the **Universal 2D** template.
