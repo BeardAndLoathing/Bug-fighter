@@ -1,0 +1,1423 @@
+<title>Bug Fighter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Layout: portrait phone frame. Top 58% is the arena canvas, bottom 42% the control pad. Single dark "garden at dusk" look. */
+:root {
+  --night: #0e1411;
+  --panel: #161d19;
+  --cell: #212b25;
+  --cell-hi: #2c3a31;
+  --bone: #efe8d6;
+  --mute: #8f9d92;
+  --leaf: #8fd36a;
+  --amber: #f2b33d;
+  --venom: #c062e0;
+  --punch: #b04f1c;
+  --kick: #2a65a0;
+  --block: #4d5761;
+  --danger: #e4573f;
+  --display: "Bowlby One", Impact, "Arial Black", sans-serif;
+  --ui: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--night);
+  color: var(--bone);
+  font-family: var(--ui);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#app {
+  position: relative;
+  height: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  background: var(--panel);
+  overflow: hidden;
+}
+#arena { position: relative; flex: 58 1 0; min-height: 0; }
+#fight { display: block; width: 100%; height: 100%; }
+#pauseBtn {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: 64px; width: 40px; height: 28px; border-radius: 6px;
+  border: 1px solid rgba(239,232,214,.25); background: rgba(14,20,17,.55);
+  color: var(--bone); font: 700 14px var(--ui); letter-spacing: .1em; cursor: pointer;
+}
+#pad {
+  flex: 42 1 0; min-height: 0;
+  display: grid; grid-template-columns: 57fr 40fr; gap: 8px;
+  padding-block: 8px; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px));
+  background: var(--panel);
+  border-top: 2px solid #26332b;
+}
+#left { display: grid; grid-template-rows: auto 1fr; gap: 8px; min-width: 0; min-height: 0; }
+#cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.card {
+  min-width: 0; padding: 5px 3px; border-radius: 8px; border: 1px solid transparent;
+  background: var(--cell); color: var(--bone); cursor: pointer;
+  font: 700 13px/1.05 var(--ui); text-transform: uppercase; letter-spacing: .02em;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.card small { font-weight: 500; font-size: 11px; color: var(--mute); text-transform: none; letter-spacing: 0; }
+.card.sel { background: var(--cell-hi); border-color: var(--leaf); }
+.card.ready { box-shadow: 0 0 0 2px var(--venom) inset; }
+.card.ready small { color: var(--venom); }
+#zoneWrap { position: relative; min-height: 0; border-radius: 10px; background: var(--cell); overflow: hidden; }
+#zone { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#right { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; gap: 6px; min-width: 0; }
+.btn {
+  border: none; border-radius: 10px; color: #fff; cursor: pointer;
+  font: 400 15px/1 var(--display); letter-spacing: .02em;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  box-shadow: 0 3px 0 rgba(0,0,0,.35);
+  transition: transform .05s, filter .05s;
+}
+.btn small { font: 600 12px var(--ui); text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
+.btn.down { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); filter: brightness(1.2); }
+.btn.pl { background: color-mix(in srgb, var(--punch) 78%, #000); }
+.btn.ph { background: var(--punch); }
+.btn.kl { background: color-mix(in srgb, var(--kick) 80%, #000); }
+.btn.kh { background: var(--kick); }
+#block { grid-column: 1 / 3; background: var(--block); font-size: 20px; }
+.btn:focus-visible, .card:focus-visible, .pick:focus-visible, .cta:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* Overlays */
+.overlay {
+  position: absolute; inset: 0; z-index: 20;
+  background: radial-gradient(120% 70% at 50% 0%, #1f3326 0%, var(--night) 60%);
+  display: flex; flex-direction: column;
+  padding-block: 18px 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-y: auto; touch-action: pan-y;
+}
+.brand { font: 400 clamp(34px, 10vw, 50px)/0.95 var(--display); color: var(--amber); text-shadow: 0 3px 0 #6b3d12; letter-spacing: .01em; }
+.sub { color: var(--mute); font-size: 15px; margin-top: 4px; }
+.topline { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.chip { font: 600 13px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--leaf); border: 1px solid #355a3b; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.iconbtn { background: none; border: 1px solid #39473e; color: var(--bone); border-radius: 8px; padding: 4px 9px; font: 600 13px var(--ui); cursor: pointer; }
+#roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.pick {
+  display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; text-align: left;
+  background: var(--cell); border: 2px solid transparent; border-radius: 10px; padding: 6px 8px 6px 4px;
+  color: var(--bone); cursor: pointer; min-width: 0;
+}
+.pick canvas { width: 64px; height: 48px; display: block; }
+.pick b { font: 400 15px/1.1 var(--display); display: block; }
+.pick span { font-size: 13px; color: var(--mute); display: block; line-height: 1.15; }
+.pick em { font-style: normal; font-size: 12px; color: var(--amber); letter-spacing: .04em; text-transform: uppercase; }
+.pick.sel { border-color: var(--leaf); background: var(--cell-hi); }
+.pick.locked { opacity: .6; cursor: default; }
+.pick.locked b { color: var(--mute); }
+.howto { margin-top: 14px; color: var(--mute); font-size: 14px; line-height: 1.35; display: grid; gap: 3px; }
+.howto strong { color: var(--bone); font-weight: 600; }
+.ctaRow { display: flex; gap: 10px; margin-top: auto; padding-top: 14px; }
+.cta {
+  flex: 1; border: none; border-radius: 12px; padding: 14px 10px; cursor: pointer;
+  font: 400 22px var(--display); color: #1a1206; background: var(--amber); box-shadow: 0 4px 0 #8a5a14;
+}
+.cta.alt { background: var(--cell-hi); color: var(--bone); box-shadow: 0 4px 0 #0b100d; }
+.cta:disabled { opacity: .45; cursor: default; }
+#result { justify-content: center; align-items: stretch; text-align: center; background: rgba(9,13,11,.88); }
+#resultTitle { font: 400 clamp(44px, 14vw, 64px)/1 var(--display); }
+#resultTitle.win { color: var(--leaf); text-shadow: 0 4px 0 #2e5a22; }
+#resultTitle.lose { color: var(--danger); text-shadow: 0 4px 0 #5a2219; }
+#resultInfo { margin-top: 10px; font-size: 17px; color: var(--mute); }
+#unlock { margin-top: 16px; font: 400 18px var(--display); color: var(--amber); }
+#result .ctaRow { margin-top: 26px; flex-direction: column; }
+#pauseMenu { justify-content: center; background: rgba(9,13,11,.85); text-align: center; }
+#pauseMenu .ctaRow { margin-top: 20px; flex-direction: column; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+</style>
+
+<div id="app">
+  <div id="arena">
+    <canvas id="fight" aria-label="Fight arena"></canvas>
+    <button id="pauseBtn" aria-label="Pause" hidden>II</button>
+  </div>
+  <div id="pad">
+    <div id="left">
+      <div id="cards">
+        <button class="card" data-i="0"></button>
+        <button class="card" data-i="1"></button>
+        <button class="card" data-i="2"></button>
+      </div>
+      <div id="zoneWrap"><canvas id="zone" aria-label="Swipe zone for special moves"></canvas></div>
+    </div>
+    <div id="right">
+      <button class="btn pl" data-cmd="1">PUNCH<small>weak</small></button>
+      <button class="btn ph" data-cmd="2">PUNCH<small>strong</small></button>
+      <button class="btn kl" data-cmd="3">KICK<small>weak</small></button>
+      <button class="btn kh" data-cmd="4">KICK<small>strong</small></button>
+      <button class="btn" id="block">BLOCK<small>hold</small></button>
+    </div>
+  </div>
+
+  <section id="select" class="overlay">
+    <div class="topline">
+      <div>
+        <div class="brand">BUG<br>FIGHTER</div>
+        <div class="sub">Pick a bug. Best of 3 against the CPU.</div>
+      </div>
+      <div style="display:grid;gap:6px;justify-items:end">
+        <span class="chip" id="winsChip">0 wins</span>
+        <button class="iconbtn" id="soundBtn">Sound on</button>
+      </div>
+    </div>
+    <div id="roster"></div>
+    <div class="howto">
+      <div><strong>Movement is automatic.</strong> Each bug keeps its own range.</div>
+      <div><strong>Buttons:</strong> weak and strong punch and kick. Hold Block, but your guard bar wears down.</div>
+      <div><strong>Specials:</strong> tap a move card, then trace the numbered shape in the swipe zone. The third card is the super and costs a full venom bar.</div>
+      <div><strong>Combos:</strong> when a hit lands, cancel into a stronger tier: weak, strong, special, super.</div>
+      <div><strong>Keyboard:</strong> J K weak/strong punch, N M weak/strong kick, Space block, 1 2 3 specials.</div>
+    </div>
+    <div class="ctaRow"><button class="cta" id="fightBtn">FIGHT</button></div>
+  </section>
+
+  <section id="result" class="overlay" hidden>
+    <div id="resultTitle">YOU WIN</div>
+    <div id="resultInfo"></div>
+    <div id="unlock"></div>
+    <div class="ctaRow">
+      <button class="cta" id="rematchBtn">REMATCH</button>
+      <button class="cta alt" id="changeBtn">CHANGE BUG</button>
+    </div>
+  </section>
+
+  <section id="pauseMenu" class="overlay" hidden>
+    <div class="brand" style="text-align:center">PAUSED</div>
+    <div class="ctaRow">
+      <button class="cta" id="resumeBtn">RESUME</button>
+      <button class="cta alt" id="quitBtn">QUIT MATCH</button>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+// =====================================================================
+// Bug Fighter (browser port of the Unity prototype). Same frame data,
+// same 60 Hz fixed-step simulation, same FSM, AI and gesture matcher.
+// =====================================================================
+
+// ---------- Constants (mirrors Fighter.cs / FightManager.cs) ----------
+const SIM_DT = 1 / 60;
+const MAX_METER = 100, MAX_GUARD = 100;
+const BUFFER_FRAMES = 12, POISON_INTERVAL = 30, GUARD_REGEN = 0.12, KNOCK_DECAY = 0.86;
+const STAGE_HALF = 3.6, MIN_SEP = 0.95, START_OFFSET = 1.6;
+const ROUND_SECONDS = 60, ROUNDS_TO_WIN = 2, INTRO_FRAMES = 110, ROUND_END_FRAMES = 150;
+const KNOCKDOWN_FRAMES = 45, GETUP_FRAMES = 18, LEG_LENGTH = 0.34;
+
+const S = { Idle: 0, Walk: 1, Block: 2, Attack: 3, Hitstun: 4, Blockstun: 5, Knockdown: 6, GetUp: 7, KO: 8, Victory: 9 };
+const Tier = { Light: 1, Heavy: 2, Special: 3, Super: 4 };
+const G = { None: 0, QF: 1, QB: 2, Semi: 3, Circle: 4, Cross: 5, Tee: 6, Vee: 7, Zed: 8, Star: 9 };
+const C = { None: 0, PL: 1, PH: 2, KL: 3, KH: 4, SA: 5, SB: 6, SU: 7 };
+const Phase = { Inactive: 0, Intro: 1, Fighting: 2, RoundEnd: 3, MatchEnd: 4 };
+
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+// Unity's Mathf.RoundToInt rounds halves to even; keep it so damage numbers match.
+function rint(v) { const f = Math.floor(v), d = v - f; if (d > 0.5) return f + 1; if (d < 0.5) return f; return f % 2 === 0 ? f : f + 1; }
+function randRange(min, maxExcl) { return min + Math.floor(Math.random() * (maxExcl - min)); }
+
+// ---------- Data (mirrors BugFighterSetup.cs) ----------
+function newMove(name) {
+  return { name, tier: Tier.Light, gesture: G.None, startup: 5, active: 3, recovery: 10,
+    damage: 5, chip: 1, guardDamage: 8, hitstun: 14, blockstun: 9, knockback: 2, knockdown: false, unblockable: false,
+    hbOff: [0.85, 0.55], hbSize: [1.3, 0.7], lunge: 0, armored: false,
+    projectile: false, pSpeed: 6, pSize: [0.35, 0.35], pLife: 90, pColor: [1, 1, 1, 1],
+    poisonFrames: 0, poisonDmg: 1, slowFrames: 0, meterGain: 6, meterCost: 0 };
+}
+function Frames(m, s, a, r) { m.startup = Math.max(2, s); m.active = Math.max(1, a); m.recovery = Math.max(4, r); }
+function Hit(m, dmg, chip, guard, hs, bs, kb) { m.damage = dmg; m.chip = chip; m.guardDamage = guard; m.hitstun = hs; m.blockstun = bs; m.knockback = kb; }
+function Box(m, len, h) { m.hbOff = [0.2 + len * 0.5, 0.55]; m.hbSize = [len, h]; }
+function Shot(m, speed, size, life, color) { m.projectile = true; m.hbSize = [0, 0]; m.pSpeed = speed; m.pSize = [size, size]; m.pLife = life; m.pColor = color; Frames(m, 12, 2, 22); }
+function Scale(v, f) { return Math.max(1, rint(v * f)); }
+function Move(name, cfg) { const m = newMove(name); cfg(m); return m; }
+function Special(name, gesture, cfg) {
+  return Move(name, m => { m.tier = Tier.Special; m.gesture = gesture; Frames(m, 10, 4, 20); Hit(m, 12, 3, 15, 22, 14, 4); Box(m, 1.6, 0.9); m.meterGain = 12; cfg(m); });
+}
+function Super(name, gesture, cfg) {
+  return Move(name, m => { m.tier = Tier.Super; m.gesture = gesture; Frames(m, 10, 6, 30); Hit(m, 30, 8, 40, 30, 18, 7); Box(m, 1.9, 1.2); m.knockdown = true; m.meterGain = 0; m.meterCost = MAX_METER; cfg(m); });
+}
+function Look(b, body, accent, segs, w, h, legs) {
+  b.body = body; b.accent = accent; b.segs = segs; b.segSize = [w, h]; b.legPairs = legs;
+  b.hurtSize = [clamp(segs * w * 0.6, 0.8, 1.3), 1];
+}
+function Bug(name, tagline, power, speed, reach, cfg) {
+  const b = { name, tagline, unlockWins: 0, specialClass: false, maxHealth: 100, walkSpeed: 2.4, range: 1.25,
+    hurtOff: [0, 0.55], hurtSize: [0.9, 1], body: [0.5, 0.5, 0.5], accent: [1, 1, 1], segs: 3, segSize: [0.45, 0.4],
+    legPairs: 3, wings: false, horn: 0, hover: 0 };
+  cfg(b);
+  b.PL = Move('Punch Light', m => { m.tier = Tier.Light; Frames(m, 4 + speed, 3, 8 + speed); Hit(m, Scale(4, power), 0, 6, 14, 9, 2); Box(m, reach * 1.25, 0.8); m.meterGain = 6; });
+  b.KL = Move('Kick Light', m => { m.tier = Tier.Light; Frames(m, 6 + speed, 3, 10 + speed); Hit(m, Scale(5, power), 1, 8, 15, 10, 2.5); Box(m, reach * 1.3, 0.7); m.lunge = 1; m.meterGain = 6; });
+  b.PH = Move('Punch Heavy', m => { m.tier = Tier.Heavy; Frames(m, 9 + speed, 4, 16 + speed); Hit(m, Scale(9, power), 2, 18, 20, 13, 3.5); Box(m, reach * 1.45, 0.85); m.meterGain = 10; });
+  b.KH = Move('Kick Heavy', m => { m.tier = Tier.Heavy; Frames(m, 12 + speed, 4, 20 + speed); Hit(m, Scale(11, power), 2, 22, 22, 15, 5); Box(m, reach * 1.5, 0.8); m.knockdown = true; m.lunge = 1.5; m.meterGain = 10; });
+  return b;
+}
+function getMove(b, cmd) {
+  switch (cmd) { case C.PL: return b.PL; case C.PH: return b.PH; case C.KL: return b.KL; case C.KH: return b.KH; case C.SA: return b.SA; case C.SB: return b.SB; case C.SU: return b.SU; }
+  return null;
+}
+
+const ROSTER = [
+  Bug('Ant', 'Balanced rushdown', 1, 0, 1, b => {
+    b.maxHealth = 100; b.walkSpeed = 2.4; b.range = 1.25;
+    Look(b, [0.55, 0.2, 0.15], [0.3, 0.1, 0.08], 3, 0.45, 0.4, 3);
+    b.SA = Special('Mandible Rush', G.QF, m => { m.lunge = 6; Frames(m, 8, 6, 18); });
+    b.SB = Special('Acid Spit', G.Vee, m => { m.damage = 8; Shot(m, 6, 0.3, 90, [0.7, 1, 0.3, 1]); });
+    b.SU = Super('Colony Swarm', G.Star, m => { m.lunge = 5; Frames(m, 10, 8, 30); });
+  }),
+  Bug('Roach', 'Fast and hard to kill', 0.85, -1, 1, b => {
+    b.maxHealth = 115; b.walkSpeed = 3; b.range = 1.2;
+    Look(b, [0.45, 0.28, 0.14], [0.25, 0.15, 0.08], 3, 0.5, 0.34, 3);
+    b.SA = Special('Skitter Strike', G.QF, m => { m.damage = 9; m.lunge = 9; Frames(m, 6, 5, 16); });
+    b.SB = Special('Hard Shell', G.Circle, m => { m.armored = true; m.knockdown = true; m.lunge = 2.5; Frames(m, 14, 5, 22); });
+    b.SU = Super('Unkillable', G.Zed, m => { m.damage = 26; m.armored = true; m.lunge = 4; });
+  }),
+  Bug('Beetle', 'Slow, armored heavy hitter', 1.3, 2, 1.05, b => {
+    b.maxHealth = 130; b.walkSpeed = 1.7; b.range = 1.3; b.horn = 0.5;
+    Look(b, [0.15, 0.25, 0.4], [0.08, 0.12, 0.2], 3, 0.6, 0.55, 3);
+    b.SA = Special('Horn Toss', G.Semi, m => { m.damage = 16; m.knockdown = true; m.knockback = 6; Frames(m, 12, 4, 24); });
+    b.SB = Special('Shell Charge', G.QF, m => { m.damage = 14; m.armored = true; m.lunge = 5; Frames(m, 12, 8, 24); });
+    b.SU = Super('Goliath Slam', G.Star, m => { m.damage = 36; m.armored = true; m.guardDamage = 100; Frames(m, 20, 6, 34); });
+  }),
+  Bug('Bee', 'Keeps away with stingers', 0.9, 0, 1.15, b => {
+    b.maxHealth = 85; b.walkSpeed = 2.6; b.range = 1.6; b.wings = true; b.hover = 0.4;
+    Look(b, [0.95, 0.75, 0.1], [0.15, 0.12, 0.1], 3, 0.42, 0.4, 3);
+    b.SA = Special('Stinger Shot', G.QF, m => { m.damage = 9; m.poisonFrames = 120; Shot(m, 8, 0.25, 80, [1, 0.9, 0.3, 1]); });
+    b.SB = Special('Dive Bomb', G.Vee, m => { m.lunge = 7; Frames(m, 9, 6, 20); });
+    b.SU = Super('Hive Fury', G.Circle, m => { m.damage = 28; m.poisonFrames = 240; m.poisonDmg = 2; Shot(m, 7, 0.8, 120, [1, 0.8, 0.1, 1]); });
+  }),
+  Bug('Fly', 'Fastest, fragile', 0.75, -2, 0.95, b => {
+    b.maxHealth = 75; b.walkSpeed = 3.4; b.range = 1.15; b.wings = true; b.hover = 0.45;
+    Look(b, [0.25, 0.35, 0.3], [0.6, 0.15, 0.15], 2, 0.5, 0.42, 3);
+    b.SA = Special('Buzz Blitz', G.Zed, m => { m.damage = 8; m.lunge = 10; Frames(m, 5, 5, 14); });
+    b.SB = Special('Gut Spray', G.QB, m => { m.damage = 6; m.slowFrames = 180; Shot(m, 5, 0.4, 90, [0.6, 0.7, 0.3, 1]); });
+    b.SU = Super('Maggot Storm', G.Cross, m => { m.damage = 24; m.lunge = 6; Frames(m, 7, 8, 26); });
+  }),
+  Bug('Termite', 'Chews through guards', 0.95, 0, 1, b => {
+    b.maxHealth = 95; b.walkSpeed = 2.2; b.range = 1.25;
+    Look(b, [0.9, 0.82, 0.62], [0.6, 0.4, 0.2], 3, 0.42, 0.38, 3);
+    b.SA = Special('Wood Chipper', G.Circle, m => { m.damage = 8; m.chip = 5; m.guardDamage = 60; Frames(m, 9, 8, 20); });
+    b.SB = Special('Soldier Snap', G.QF, m => { m.damage = 13; m.lunge = 3; });
+    b.SU = Super('Mound Collapse', G.Tee, m => { m.damage = 26; m.unblockable = true; Frames(m, 22, 6, 30); });
+  }),
+  Bug('Millipede', 'Long reach and poison', 1, 1, 1.35, b => {
+    b.maxHealth = 105; b.walkSpeed = 1.9; b.range = 1.8;
+    Look(b, [0.35, 0.2, 0.3], [0.8, 0.5, 0.2], 7, 0.3, 0.3, 7);
+    b.SA = Special('Coil Whip', G.Semi, m => { m.damage = 11; Box(m, 2.6, 0.8); Frames(m, 12, 5, 22); });
+    b.SB = Special('Toxin Secretion', G.Vee, m => { m.damage = 5; m.poisonFrames = 300; m.poisonDmg = 2; Box(m, 1.9, 0.9); });
+    b.SU = Super('Thousand Legs', G.Zed, m => { m.lunge = 5; Box(m, 2.4, 1.2); });
+  }),
+  Bug('Spider', 'Webs and venom', 1, 0, 1.1, b => {
+    b.maxHealth = 95; b.walkSpeed = 2.5; b.range = 1.4; b.specialClass = true; b.unlockWins = 3;
+    Look(b, [0.18, 0.16, 0.2], [0.75, 0.1, 0.1], 2, 0.6, 0.5, 4);
+    b.SA = Special('Web Shot', G.QF, m => { m.damage = 5; m.slowFrames = 240; Shot(m, 7, 0.45, 90, [1, 1, 1, 1]); });
+    b.SB = Special('Fang Pounce', G.Semi, m => { m.damage = 11; m.lunge = 8; m.poisonFrames = 180; Frames(m, 9, 6, 20); });
+    b.SU = Super('Cocoon', G.Star, m => { m.damage = 28; m.slowFrames = 300; });
+  }),
+  Bug('Stink Bug', 'Gas clouds and a tough shield', 1.05, 1, 1, b => {
+    b.maxHealth = 110; b.walkSpeed = 2; b.range = 1.3; b.unlockWins = 6;
+    Look(b, [0.4, 0.5, 0.25], [0.25, 0.3, 0.15], 2, 0.7, 0.5, 3);
+    b.SA = Special('Stink Cloud', G.Circle, m => { m.damage = 6; m.poisonFrames = 300; m.poisonDmg = 2; Shot(m, 2.5, 0.9, 200, [0.6, 0.75, 0.2, 0.7]); });
+    b.SB = Special('Shield Bash', G.QF, m => { m.damage = 13; m.armored = true; m.lunge = 4; });
+    b.SU = Super('Noxious Blast', G.Cross, m => { m.damage = 24; m.unblockable = true; m.poisonFrames = 300; m.poisonDmg = 2; Frames(m, 18, 6, 30); });
+  }),
+  Bug('Mantis', 'Deadly scythes, glass jaw', 1.2, 0, 1.2, b => {
+    b.maxHealth = 90; b.walkSpeed = 2.3; b.range = 1.5; b.unlockWins = 10;
+    Look(b, [0.35, 0.7, 0.3], [0.2, 0.45, 0.2], 4, 0.38, 0.32, 3);
+    b.SA = Special('Scythe Slash', G.Vee, m => { m.damage = 15; Box(m, 2, 1); Frames(m, 7, 4, 20); });
+    b.SB = Special('Raptor Grab', G.QB, m => { m.unblockable = true; m.knockdown = true; Box(m, 1.2, 0.9); Frames(m, 14, 3, 26); });
+    b.SU = Super('Guillotine', G.Tee, m => { m.damage = 38; Frames(m, 12, 5, 34); });
+  }),
+];
+
+// ---------- Progress ----------
+const Progress = {
+  get wins() { try { return parseInt(localStorage.getItem('bugfighter.wins') || '0', 10) || 0; } catch (e) { return this._mem || 0; } },
+  recordWin() { const w = this.wins + 1; this._mem = w; try { localStorage.setItem('bugfighter.wins', String(w)); } catch (e) {} },
+  unlocked(b) { return this.wins >= b.unlockWins; },
+  _mem: 0,
+};
+
+// ---------- Collision boxes ----------
+function box(cx, cy, w, h) { return { minX: cx - w / 2, maxX: cx + w / 2, minY: cy - h / 2, maxY: cy + h / 2 }; }
+function overlaps(a, b) { return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY; }
+function contact(a, b) { return [(Math.max(a.minX, b.minX) + Math.min(a.maxX, b.maxX)) / 2, (Math.max(a.minY, b.minY) + Math.min(a.maxY, b.maxY)) / 2]; }
+
+// ---------- Fighter (mirrors Fighter.cs + FighterStates.cs) ----------
+class Fighter {
+  constructor(data, isPlayer) {
+    this.data = data; this.isPlayer = isPlayer; this.opp = null;
+    this.meter = 0; this.rig = buildRig(data); this.flash = 0;
+    this.resetForRound(0, 1);
+  }
+  resetForRound(x, facing) {
+    this.x = x; this.facing = facing; this.health = this.data.maxHealth; this.guard = MAX_GUARD;
+    this.knockVel = 0; this.poisonFrames = 0; this.slowFrames = 0; this.comboHits = 0; this.blockHeld = false;
+    this.bufCmd = C.None; this.bufLeft = 0; this.move = null; this.moveHasHit = false;
+    this.state = S.Idle; this.frame = 0; this.serial = (this.serial || 0) + 1; this.stun = 0;
+    this.poisonDmg = 1; this.poisonClock = 0; this.shownHealth = this.health;
+  }
+  get distance() { return Math.abs(this.opp.x - this.x); }
+  get isBlocking() { return this.state === S.Block || this.state === S.Blockstun; }
+  get isInvulnerable() { const s = this.state; return s === S.Knockdown || s === S.GetUp || s === S.KO || s === S.Victory; }
+  get isNeutral() { const s = this.state; return s === S.Idle || s === S.Walk || s === S.Block; }
+  get effStartup() { return this.move ? this.move.startup + (this.slowFrames > 0 ? 3 : 0) : 0; }
+  get threatening() { return this.state === S.Attack && this.move && this.frame < this.effStartup + this.move.active; }
+  get hitboxActive() {
+    if (this.state !== S.Attack || !this.move || this.moveHasHit) return false;
+    if (!(this.move.hbSize[0] > 0 && this.move.hbSize[1] > 0)) return false;
+    const st = this.effStartup; return this.frame >= st && this.frame < st + this.move.active;
+  }
+  get hasArmor() { return this.threatening && this.move.armored; }
+  hurtbox() { const d = this.data; return box(this.x + this.facing * d.hurtOff[0], d.hurtOff[1] + d.hover, d.hurtSize[0], d.hurtSize[1]); }
+  hitbox() { const m = this.move; return box(this.x + this.facing * m.hbOff[0], m.hbOff[1] + this.data.hover, m.hbSize[0], m.hbSize[1]); }
+
+  buffer(cmd) { if (cmd === C.None) return; this.bufCmd = cmd; this.bufLeft = BUFFER_FRAMES; }
+  setBlock(held) { this.blockHeld = held; }
+
+  tick(manager) {
+    this.tickStatus();
+    if (this.bufLeft > 0) { this.bufLeft--; if (this.bufLeft === 0) this.bufCmd = C.None; }
+    const before = this.serial;
+    this.stateTick(manager);
+    if (before === this.serial) this.frame++;
+    if (this.knockVel !== 0) {
+      this.x += this.knockVel * SIM_DT; this.knockVel *= KNOCK_DECAY;
+      if (Math.abs(this.knockVel) < 0.05) this.knockVel = 0;
+    }
+    if (!this.isBlocking && this.guard < MAX_GUARD) this.guard = Math.min(MAX_GUARD, this.guard + GUARD_REGEN);
+  }
+  tickStatus() {
+    if (this.slowFrames > 0) this.slowFrames--;
+    if (this.poisonFrames <= 0) return;
+    this.poisonFrames--; this.poisonClock++;
+    if (this.poisonClock >= POISON_INTERVAL) {
+      this.poisonClock = 0;
+      // Poison never scores the KO on its own; it leaves 1 HP.
+      if (this.health > 1 && this.state !== S.KO && this.state !== S.Victory) this.health = Math.max(1, this.health - this.poisonDmg);
+    }
+  }
+  stateTick(manager) {
+    switch (this.state) {
+      case S.Idle:
+        if (this.tryStartBuffered(0)) return;
+        if (this.blockHeld) { this.change(S.Block); return; }
+        if (this.desiredWalk() !== 0) this.change(S.Walk);
+        return;
+      case S.Walk: {
+        if (this.tryStartBuffered(0)) return;
+        if (this.blockHeld) { this.change(S.Block); return; }
+        const dir = this.desiredWalk();
+        if (dir === 0) { this.change(S.Idle); return; }
+        let speed = this.data.walkSpeed;
+        if (dir < 0) speed *= 0.7;
+        if (this.slowFrames > 0) speed *= 0.5;
+        this.x += this.facing * dir * speed * SIM_DT;
+        return;
+      }
+      case S.Block:
+        if (!this.blockHeld) { if (this.tryStartBuffered(0)) return; this.change(S.Idle); }
+        return;
+      case S.Attack: {
+        const m = this.move, f = this.frame, st = this.effStartup;
+        if (f < st + m.active && m.lunge !== 0) this.x += this.facing * m.lunge * SIM_DT;
+        if (f === st && m.projectile) manager.spawnProjectile(this, m);
+        if (this.moveHasHit && this.tryStartBuffered(m.tier)) return;
+        if (f >= st + m.active + m.recovery - 1) this.change(S.Idle);
+        return;
+      }
+      case S.Hitstun: if (this.frame >= this.stun) this.change(S.Idle); return;
+      case S.Blockstun: if (this.frame >= this.stun) this.change(this.blockHeld ? S.Block : S.Idle); return;
+      case S.Knockdown: if (this.frame >= KNOCKDOWN_FRAMES) this.change(S.GetUp); return;
+      case S.GetUp: if (this.frame >= GETUP_FRAMES) this.change(S.Idle); return;
+    }
+  }
+  desiredWalk() {
+    const d = this.distance, p = this.data.range;
+    if (d > p + 0.08) return 1;
+    if (d < p - 0.3) return -1;
+    return 0;
+  }
+  tryStartBuffered(minTierExcl) {
+    if (this.bufCmd === C.None) return false;
+    const m = getMove(this.data, this.bufCmd);
+    if (!m || m.meterCost > this.meter) { this.bufCmd = C.None; this.bufLeft = 0; return false; }
+    if (m.tier <= minTierExcl) return false;
+    this.bufCmd = C.None; this.bufLeft = 0;
+    this.meter -= m.meterCost; this.move = m;
+    this.change(S.Attack);
+    return true;
+  }
+  change(next) {
+    if (this.state === S.Attack) this.moveHasHit = false; // AttackState.Exit
+    this.state = next; this.frame = 0; this.serial++;
+    if (next === S.Attack) this.moveHasHit = false;        // AttackState.Enter
+  }
+  enterHitstun(frames, kb) { this.stun = frames; this.knockVel = -this.facing * kb; this.change(S.Hitstun); }
+  enterBlockstun(frames, kb) { this.stun = frames; this.knockVel = -this.facing * kb; this.change(S.Blockstun); }
+  enterKnockdown(kb) { this.knockVel = -this.facing * kb; this.change(S.Knockdown); }
+  enterKO(kb) { this.health = 0; this.knockVel = -this.facing * kb; this.change(S.KO); }
+  enterVictory() { this.blockHeld = false; this.change(S.Victory); }
+  applyPoison(frames, dmg) { if (frames <= 0) return; this.poisonFrames = Math.max(this.poisonFrames, frames); this.poisonDmg = Math.max(1, dmg); }
+  applySlow(frames) { if (frames > this.slowFrames) this.slowFrames = frames; }
+  addMeter(n) { this.meter = clamp(this.meter + n, 0, MAX_METER); }
+}
+
+// ---------- AI (mirrors AIBrain.cs) ----------
+class AIBrain {
+  bind(f, level) {
+    this.self = f; level = clamp(level, 0, 4);
+    this.blockChance = 0.25 + level * 0.12; this.comboChance = 0.2 + level * 0.15;
+    this.reactionFrames = 14 - level * 2; this.thinkMin = 34 - level * 5; this.thinkMax = 80 - level * 10;
+    this.resetForRound();
+  }
+  resetForRound() { this.thinkTimer = 40; this.reactionTimer = 0; this.reacting = false; this.willBlock = false; this.blockHold = 0; this.comboRolled = false; }
+  tick() {
+    const self = this.self, opp = self.opp, dist = self.distance;
+    this.tickDefense(opp, dist);
+    if (self.state === S.Attack) {
+      if (!self.moveHasHit) this.comboRolled = false;
+      else if (!this.comboRolled) { this.comboRolled = true; if (Math.random() < this.comboChance) self.buffer(this.nextTier(self.move.tier)); }
+      return;
+    }
+    if (!self.isNeutral || self.blockHeld) return;
+    if (--this.thinkTimer > 0) return;
+    this.thinkTimer = randRange(this.thinkMin, this.thinkMax);
+    if (opp.isInvulnerable) return;
+    if (dist <= self.data.range + 0.45) self.buffer(this.closeAttack());
+    else { const r = this.rangedAttack(); if (r !== C.None && Math.random() < 0.6) self.buffer(r); }
+  }
+  tickDefense(opp, dist) {
+    const self = this.self;
+    if (opp.threatening && dist < 3.2) {
+      if (!this.reacting) { this.reacting = true; this.willBlock = Math.random() < this.blockChance; this.reactionTimer = this.reactionFrames; }
+      if (this.willBlock) { if (this.reactionTimer > 0) this.reactionTimer--; else this.blockHold = 16; }
+    } else this.reacting = false;
+    if (this.blockHold > 0) { this.blockHold--; self.setBlock(true); }
+    else if (self.state !== S.Blockstun) self.setBlock(false);
+  }
+  closeAttack() {
+    if (this.self.meter >= MAX_METER && Math.random() < 0.6) return C.SU;
+    const r = Math.random();
+    if (r < 0.34) return C.PL; if (r < 0.52) return C.KL; if (r < 0.68) return C.PH;
+    if (r < 0.80) return C.KH; if (r < 0.90) return C.SA; return C.SB;
+  }
+  rangedAttack() {
+    const d = this.self.data;
+    const a = d.SA && (d.SA.projectile || d.SA.lunge > 4), b = d.SB && (d.SB.projectile || d.SB.lunge > 4);
+    if (a && b) return Math.random() < 0.5 ? C.SA : C.SB;
+    if (a) return C.SA; if (b) return C.SB; return C.None;
+  }
+  nextTier(t) {
+    if (t === Tier.Light) return Math.random() < 0.5 ? C.PH : C.KH;
+    if (t === Tier.Heavy) return Math.random() < 0.5 ? C.SA : C.SB;
+    if (t === Tier.Special) return this.self.meter >= MAX_METER ? C.SU : C.None;
+    return C.None;
+  }
+}
+
+// ---------- Fight manager (mirrors FightManager.cs) ----------
+const fight = {
+  phase: Phase.Inactive, player: null, cpu: null, ai: new AIBrain(), playerAI: null,
+  projectiles: [], phaseFrame: 0, hitstop: 0, framesLeft: 0, round: 0, pWins: 0, cWins: 0, fightBanner: false,
+  onMatchEnd: null,
+
+  startMatch(pBug, cBug) {
+    this.projectiles.length = 0;
+    this.player = new Fighter(pBug, true); this.cpu = new Fighter(cBug, false);
+    this.player.opp = this.cpu; this.cpu.opp = this.player;
+    this.ai.bind(this.cpu, Math.floor(Progress.wins / 2));
+    if (DEMO_MODE) { this.playerAI = new AIBrain(); this.playerAI.bind(this.player, 2); } else this.playerAI = null;
+    this.round = 0; this.pWins = 0; this.cWins = 0;
+    fx.reset(); cam.snap = true;
+    this.startRound();
+  },
+  startRound() {
+    this.round++;
+    this.projectiles.length = 0;
+    this.player.resetForRound(-START_OFFSET, 1); this.cpu.resetForRound(START_OFFSET, -1);
+    this.ai.resetForRound(); if (this.playerAI) this.playerAI.resetForRound();
+    input.releaseBlock();
+    this.framesLeft = ROUND_SECONDS * 60; this.hitstop = 0; this.fightBanner = false;
+    hud.banner(this.round === 1 ? 'ROUND 1' : (this.round === 2 ? 'ROUND 2' : 'FINAL ROUND'), 1.2);
+    this.setPhase(Phase.Intro);
+  },
+  stop() { this.projectiles.length = 0; this.setPhase(Phase.Inactive); },
+  setPhase(p) { this.phase = p; this.phaseFrame = 0; },
+
+  step() {
+    switch (this.phase) {
+      case Phase.Intro:
+        this.phaseFrame++;
+        if (!this.fightBanner && this.phaseFrame >= INTRO_FRAMES - 35) { this.fightBanner = true; hud.banner('FIGHT!', 0.7); sfx.fight(); }
+        if (this.phaseFrame >= INTRO_FRAMES) this.setPhase(Phase.Fighting);
+        break;
+      case Phase.Fighting: this.tickFight(); break;
+      case Phase.RoundEnd:
+        this.phaseFrame++;
+        this.player.tick(this); this.cpu.tick(this);
+        this.clamp(this.player); this.clamp(this.cpu);
+        // Projectiles keep flying (harmlessly) instead of freezing mid-air.
+        this.tickProjectiles(false);
+        if (this.phaseFrame >= ROUND_END_FRAMES) this.finishRound();
+        break;
+    }
+  },
+  tickFight() {
+    if (this.hitstop > 0) { this.hitstop--; return; }
+    this.ai.tick(); if (this.playerAI) this.playerAI.tick();
+    this.player.tick(this); this.cpu.tick(this);
+    this.resolvePush();
+    this.resolveMelee(this.player, this.cpu);
+    this.resolveMelee(this.cpu, this.player);
+    this.tickProjectiles(true);
+    this.framesLeft--;
+    if (this.phase !== Phase.Fighting) return;
+    if (this.framesLeft <= 0) this.endByTime();
+  },
+  clamp(f) { f.x = clamp(f.x, -STAGE_HALF, STAGE_HALF); },
+  resolvePush() {
+    const p = this.player, c = this.cpu;
+    this.clamp(p); this.clamp(c);
+    const gap = c.x - p.x;
+    if (gap < MIN_SEP) {
+      const push = (MIN_SEP - gap) * 0.5;
+      p.x -= push; c.x += push;
+      if (p.x < -STAGE_HALF) { p.x = -STAGE_HALF; c.x = p.x + MIN_SEP; }
+      if (c.x > STAGE_HALF) { c.x = STAGE_HALF; p.x = c.x - MIN_SEP; }
+    }
+  },
+  resolveMelee(att, def) {
+    if (!att.hitboxActive || def.isInvulnerable) return;
+    const hb = att.hitbox(), hu = def.hurtbox();
+    if (!overlaps(hb, hu)) return;
+    att.moveHasHit = true;
+    this.applyHit(att, def, att.move, contact(hb, hu));
+  },
+  spawnProjectile(owner, m) {
+    const y = owner.data.hurtOff[1] + owner.data.hover;
+    this.projectiles.push({ owner, move: m, dir: owner.facing, x: owner.x + owner.facing * 0.6, y, life: m.pLife, age: 0 });
+    sfx.shoot();
+  },
+  tickProjectiles(canHit) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.x += pr.dir * pr.move.pSpeed * SIM_DT; pr.life--; pr.age++;
+      const target = pr.owner.opp;
+      let remove = pr.life <= 0 || Math.abs(pr.x) > STAGE_HALF + 1.5;
+      if (!remove && canHit && this.phase === Phase.Fighting && !target.isInvulnerable) {
+        const hb = box(pr.x, pr.y, pr.move.pSize[0], pr.move.pSize[1]), hu = target.hurtbox();
+        if (overlaps(hb, hu)) { this.applyHit(pr.owner, target, pr.move, contact(hb, hu)); remove = true; }
+      }
+      if (remove) this.projectiles.splice(i, 1);
+    }
+  },
+  applyHit(att, def, m, pt) {
+    const heavy = m.tier !== Tier.Light;
+    const cornered = Math.abs(def.x) > STAGE_HALF - 0.1;
+    if (def.isBlocking && !m.unblockable) {
+      def.health = Math.max(1, def.health - m.chip);
+      def.guard -= m.guardDamage;
+      att.addMeter(Math.trunc(m.meterGain / 2)); def.addMeter(Math.trunc(m.meterGain / 3));
+      if (def.guard <= 0) {
+        def.guard = MAX_GUARD; def.setBlock(false); if (def.isPlayer) input.releaseBlock();
+        def.enterHitstun(55, m.knockback * 0.4);
+        hud.banner('GUARD BREAK', 0.8); cam.shake(0.25); haptics(true); sfx.guardBreak();
+      } else { def.enterBlockstun(m.blockstun, m.knockback * 0.6); haptics(false); sfx.block(); }
+      if (cornered) att.knockVel = -att.facing * m.knockback * 0.6;
+      this.hitstop = 4;
+      fx.spark(pt[0], pt[1], [0.6, 0.85, 1], 0.5);
+      return;
+    }
+    const combo = def.state === S.Hitstun;
+    att.comboHits = combo ? att.comboHits + 1 : 1;
+    const scale = Math.max(0.4, 1 - 0.1 * (att.comboHits - 1));
+    const dmg = Math.max(1, rint(m.damage * scale));
+    const armored = def.hasArmor;
+    def.health -= dmg; def.flash = 3;
+    att.addMeter(m.meterGain); def.addMeter(Math.trunc(m.meterGain / 2));
+    def.applyPoison(m.poisonFrames, m.poisonDmg); def.applySlow(m.slowFrames);
+    fx.number(pt[0], pt[1] + 0.35, dmg, heavy);
+    fx.spark(pt[0], pt[1], heavy ? [1, 0.75, 0.2] : [1, 1, 1], heavy ? 1 : 0.65);
+    if (att.comboHits >= 2) hud.combo(att.isPlayer, att.comboHits);
+    if (def.health <= 0) {
+      def.enterKO(m.knockback + 2); this.hitstop = 0;
+      cam.shake(0.45); haptics(true); sfx.ko();
+      this.endRound(att, 'K.O.');
+      return;
+    }
+    if (!armored) { if (m.knockdown) def.enterKnockdown(m.knockback); else def.enterHitstun(m.hitstun, m.knockback); }
+    if (cornered) att.knockVel = -att.facing * m.knockback * 0.6;
+    this.hitstop = heavy ? 9 : 5;
+    cam.shake(heavy ? 0.22 : 0.08); haptics(heavy); sfx.hit(heavy);
+  },
+  endByTime() {
+    const pr = this.player.health / this.player.data.maxHealth, cr = this.cpu.health / this.cpu.data.maxHealth;
+    if (Math.abs(pr - cr) < 1e-6) { hud.banner('DRAW', 1.6); this.setPhase(Phase.RoundEnd); this.round--; return; }
+    this.endRound(pr > cr ? this.player : this.cpu, 'TIME UP');
+  },
+  endRound(winner, text) {
+    if (winner === this.player) this.pWins++; else this.cWins++;
+    if (winner.state !== S.KO) winner.enterVictory();
+    input.releaseBlock();
+    hud.banner(text, 1.6);
+    this.setPhase(Phase.RoundEnd);
+  },
+  finishRound() {
+    if (this.pWins >= ROUNDS_TO_WIN || this.cWins >= ROUNDS_TO_WIN) {
+      const won = this.pWins > this.cWins;
+      if (won && !DEMO_MODE) Progress.recordWin();
+      this.setPhase(Phase.MatchEnd);
+      if (this.onMatchEnd) this.onMatchEnd(won);
+      return;
+    }
+    this.startRound();
+  },
+};
+
+// ---------- Gestures (mirrors GestureLibrary.cs / GestureRecognizer.cs) ----------
+const SAMPLES = 32, MATCH_THRESHOLD = 0.24;
+const GESTURE_NAMES = ['', 'Quarter circle forward', 'Quarter circle back', 'Half circle', 'Circle', 'X', 'T', 'V', 'Z', 'Star'];
+const GESTURE_HINTS = ['', 'Down, then curve to the right', 'Down, then curve to the left', 'Left to right, over the top',
+  'Full loop from the top', 'Diagonal, up the side, diagonal back', 'Across the top, back to the middle, down',
+  'Down to the point, back up', 'Across, diagonal, across', 'Five-point star in one stroke'];
+function arc(from, to, n) {
+  const r = [];
+  for (let i = 0; i < n; i++) { const a = lerp(from, to, i / (n - 1)) * Math.PI / 180; r.push([Math.cos(a) * 0.5, Math.sin(a) * 0.5]); }
+  return r;
+}
+const KEYPOINTS = [];
+KEYPOINTS[G.None] = [];
+KEYPOINTS[G.QF] = arc(-90, 0, 5);
+KEYPOINTS[G.QB] = arc(-90, -180, 5);
+KEYPOINTS[G.Semi] = arc(180, 0, 7);
+KEYPOINTS[G.Circle] = arc(90, -270, 13);
+KEYPOINTS[G.Cross] = [[-0.5, 0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5]];
+KEYPOINTS[G.Tee] = [[-0.5, 0.5], [0.5, 0.5], [0, 0.5], [0, -0.5]];
+KEYPOINTS[G.Vee] = [[-0.5, 0.5], [0, -0.5], [0.5, 0.5]];
+KEYPOINTS[G.Zed] = [[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]];
+KEYPOINTS[G.Star] = Array.from({ length: 6 }, (_, i) => { const a = (90 - i * 144) * Math.PI / 180; return [Math.cos(a) * 0.5, Math.sin(a) * 0.5]; });
+
+function dist2(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+function resample(src, count) {
+  const out = [];
+  let length = 0;
+  for (let i = 1; i < src.length; i++) length += dist2(src[i - 1], src[i]);
+  if (length <= 0.0001) { for (let i = 0; i < count; i++) out.push(src[0].slice()); return out; }
+  const step = length / (count - 1);
+  let acc = 0, prev = src[0], idx = 1;
+  out.push(src[0].slice());
+  while (idx < src.length && out.length < count) {
+    const cur = src[idx], seg = dist2(prev, cur);
+    if (seg > 0 && acc + seg >= step) {
+      const t = (step - acc) / seg, p = [lerp(prev[0], cur[0], t), lerp(prev[1], cur[1], t)];
+      out.push(p); prev = p; acc = 0;
+    } else { acc += seg; prev = cur; idx++; }
+  }
+  const last = src[src.length - 1];
+  while (out.length < count) out.push(last.slice());
+  return out;
+}
+function normalize(pts) {
+  let minX = pts[0][0], minY = pts[0][1], maxX = minX, maxY = minY, sx = 0, sy = 0;
+  for (const p of pts) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); sx += p[0]; sy += p[1]; }
+  const cx = sx / pts.length, cy = sy / pts.length, ext = Math.max(maxX - minX, maxY - minY), s = ext > 0.0001 ? 1 / ext : 1;
+  for (const p of pts) { p[0] = (p[0] - cx) * s; p[1] = (p[1] - cy) * s; }
+  return pts;
+}
+const TEMPLATES = KEYPOINTS.map(k => k.length >= 2 ? normalize(resample(k, SAMPLES)) : null);
+function pathDistance(cand, tmpl, shift, reversed) {
+  let total = 0;
+  for (let i = 0; i < SAMPLES; i++) { let j = (i + shift) % SAMPLES; if (reversed) j = SAMPLES - 1 - j; total += dist2(cand[i], tmpl[j]); }
+  return total / SAMPLES;
+}
+function recognize(points, shapes) {
+  if (points.length < 4) return { shape: G.None, score: Infinity };
+  const cand = normalize(resample(points, SAMPLES));
+  let best = G.None, score = Infinity;
+  for (const s of shapes) {
+    if (!s || !TEMPLATES[s]) continue;
+    let d = pathDistance(cand, TEMPLATES[s], 0, false);
+    if (s === G.Circle) {
+      // A loop can start anywhere and go either way round.
+      for (let sh = 0; sh < SAMPLES; sh += 4) { d = Math.min(d, pathDistance(cand, TEMPLATES[s], sh, false), pathDistance(cand, TEMPLATES[s], sh, true)); }
+    }
+    if (d < score) { score = d; best = s; }
+  }
+  return { shape: score <= MATCH_THRESHOLD ? best : G.None, score };
+}
+
+// ---------- Effects ----------
+const fx = {
+  sparks: [], numbers: [],
+  reset() { this.sparks.length = 0; this.numbers.length = 0; },
+  spark(x, y, color, size) { this.sparks.push({ x, y, color, size, t: 0, seed: Math.random() * 6.28 }); },
+  number(x, y, value, heavy) { this.numbers.push({ x, y, value, heavy, t: 0 }); },
+  update(dt) {
+    for (let i = this.sparks.length - 1; i >= 0; i--) if ((this.sparks[i].t += dt) > 0.26) this.sparks.splice(i, 1);
+    for (let i = this.numbers.length - 1; i >= 0; i--) if ((this.numbers[i].t += dt) > 0.8) this.numbers.splice(i, 1);
+  },
+};
+function haptics(heavy) { try { if (navigator.vibrate && sfx.on) navigator.vibrate(heavy ? 35 : 12); } catch (e) {} }
+
+// ---------- Sound (tiny WebAudio synth, starts on first touch) ----------
+const sfx = {
+  ctx: null, on: true, noise: null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const len = this.ctx.sampleRate * 0.4, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = buf;
+    } catch (e) { this.ctx = null; }
+  },
+  tone(freq, dur, type, vol, slide) {
+    if (!this.ctx || !this.on) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  burst(dur, freq, vol) {
+    if (!this.ctx || !this.on || !this.noise) return;
+    const t = this.ctx.currentTime, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.9;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(this.ctx.destination); s.start(t); s.stop(t + dur + 0.02);
+  },
+  hit(heavy) { this.burst(heavy ? 0.16 : 0.08, heavy ? 700 : 1600, heavy ? 0.7 : 0.45); this.tone(heavy ? 120 : 220, heavy ? 0.14 : 0.07, 'square', 0.12, 0.5); },
+  block() { this.burst(0.05, 3200, 0.35); this.tone(900, 0.04, 'triangle', 0.08, 0.8); },
+  guardBreak() { this.burst(0.25, 500, 0.7); this.tone(300, 0.3, 'sawtooth', 0.15, 0.3); },
+  ko() { this.burst(0.4, 300, 0.9); this.tone(90, 0.5, 'sawtooth', 0.2, 0.4); },
+  shoot() { this.tone(520, 0.12, 'triangle', 0.1, 1.8); },
+  ok() { this.tone(660, 0.06, 'square', 0.07); setTimeout(() => this.tone(990, 0.08, 'square', 0.07), 60); },
+  bad() { this.tone(180, 0.12, 'square', 0.06, 0.8); },
+  fight() { this.tone(440, 0.1, 'square', 0.08); setTimeout(() => this.tone(880, 0.18, 'square', 0.08), 90); },
+};
+
+// ---------- Rendering ----------
+const fightCanvas = document.getElementById('fight');
+const fctx = fightCanvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, GROUND = 0;
+const cam = {
+  x: 0, w: 7, ppu: 50, shakeAmt: 0, sx: 0, sy: 0, snap: true,
+  shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a); },
+  update(dt) {
+    let tx = 0, tw = 7;
+    if (fight.player) {
+      const p = fight.player.x, c = fight.cpu.x, mid = (p + c) / 2, d = Math.abs(c - p);
+      tw = clamp(d + 4.2, 6, 8.8);
+      const limit = STAGE_HALF + 1.3, half = tw / 2;
+      tx = half >= limit ? 0 : clamp(mid, -limit + half, limit - half);
+    }
+    const k = this.snap ? 1 : 1 - Math.exp(-dt * 6);
+    this.snap = false;
+    this.x = lerp(this.x, tx, k); this.w = lerp(this.w, tw, k);
+    this.ppu = W / this.w;
+    if (this.shakeAmt > 0.002 && !reduceMotion) {
+      this.sx = (Math.random() * 2 - 1) * this.shakeAmt * this.ppu * 0.35;
+      this.sy = (Math.random() * 2 - 1) * this.shakeAmt * this.ppu * 0.35;
+      this.shakeAmt *= Math.exp(-dt * 12);
+    } else { this.sx = this.sy = 0; this.shakeAmt = 0; }
+  },
+  toScreen(x, y) { return [W / 2 + (x - this.x) * this.ppu + this.sx, GROUND - y * this.ppu + this.sy]; },
+  worldTx(ctx) { ctx.setTransform(DPR * this.ppu, 0, 0, -DPR * this.ppu, DPR * (W / 2 - this.x * this.ppu + this.sx), DPR * (GROUND + this.sy)); },
+};
+const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function rgba(c, tint, alpha) {
+  const t = tint || [1, 1, 1];
+  const r = clamp(c[0] * t[0], 0, 1), g = clamp(c[1] * t[1], 0, 1), b = clamp(c[2] * t[2], 0, 1);
+  const a = (c.length > 3 ? c[3] : 1) * (alpha == null ? 1 : alpha);
+  return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a})`;
+}
+const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+
+// Procedural rig (mirrors BugVisual.Build).
+function buildRig(b) {
+  const seg = b.segSize, spacing = seg[0] * 0.78, count = Math.max(2, b.segs);
+  const bodyY = b.hover + LEG_LENGTH + seg[1] * 0.5, backX = -(count - 1) * spacing * 0.5;
+  const pairs = clamp(b.legPairs, 1, 8), legSpan = (count - 1) * spacing * 0.8;
+  const legs = [[], []];
+  for (let i = 0; i < pairs; i++) {
+    const t = pairs === 1 ? 0.5 : i / (pairs - 1), x = -legSpan * 0.5 + legSpan * t;
+    for (let side = 0; side < 2; side++) {
+      const col = side === 0 ? b.accent.map(v => v * 0.75) : b.accent;
+      legs[side].push({ x: x + side * 0.05, y: bodyY - seg[1] * 0.2, w: 0.06, h: LEG_LENGTH + seg[1] * 0.3, color: col });
+    }
+  }
+  const segs = [];
+  for (let i = 0; i < count - 1; i++) {
+    const grow = i === 0 ? 1.15 : 1;
+    segs.push({ x: backX + i * spacing, y: bodyY, w: seg[0] * grow, h: seg[1] * grow, color: i % 2 === 0 ? b.body : mix(b.body, b.accent, 0.25) });
+  }
+  return { bodyY, backX, spacing, headX: backX + (count - 1) * spacing, headY: bodyY + seg[1] * 0.05, legs, segs };
+}
+
+function ellipse(ctx, x, y, w, h, fill) { ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+
+// Pose + draw one bug in local space (mirrors BugVisual.Update). ctx is y-up, origin at the bug's feet.
+function drawBug(ctx, f, time, opts) {
+  const d = f.data, rig = f.rig, seg = d.segSize, facing = f.facing;
+  let ox = 0, oy = 0, tilt = 0, squash = 1, legSwing = 0, headTilt = 0, tint = [1, 1, 1];
+  switch (f.state) {
+    case S.Idle: oy = Math.sin(time * 4) * 0.02; break;
+    case S.Walk: legSwing = 28; oy = Math.abs(Math.sin(time * 14)) * 0.03; break;
+    case S.Block: case S.Blockstun: squash = 0.82; ox = -0.08; headTilt = -35; tint = [0.7, 0.8, 1]; break;
+    case S.Attack: {
+      const m = f.move; if (!m) break;
+      const fr = f.frame, st = f.effStartup, reach = m.tier === Tier.Light ? 0.22 : 0.4;
+      if (fr < st) { const t = fr / Math.max(1, st); ox = -0.14 * t; headTilt = 25 * t; tilt = 6 * t; }
+      else if (fr < st + m.active) { ox = reach; headTilt = -30; tilt = -8; }
+      else { const t = (fr - st - m.active) / Math.max(1, m.recovery); ox = lerp(reach, 0, t); headTilt = lerp(-30, 0, t); tilt = lerp(-8, 0, t); }
+      break;
+    }
+    case S.Hitstun: tilt = 16; ox = -0.1; tint = [1, 0.55, 0.5]; break;
+    case S.Knockdown: case S.KO:
+      tilt = 180; oy = rig.bodyY + seg[1] * 0.5; legSwing = f.state === S.KO ? 0 : 40; tint = [0.85, 0.75, 0.75]; break;
+    case S.GetUp: { const t = clamp(f.frame / GETUP_FRAMES, 0, 1); tilt = lerp(180, 0, t); oy = lerp(rig.bodyY + seg[1] * 0.5, 0, t); break; }
+    case S.Victory: oy = Math.abs(Math.sin(time * 7)) * 0.3; headTilt = 20; break;
+  }
+  if (f.poisonFrames > 0) { const k = lerp(1, 0.6, 0.5 + 0.5 * Math.sin(time * 10)); tint = [tint[0] * k, tint[1], tint[2] * lerp(1, 0.5, 0.5 + 0.5 * Math.sin(time * 10))]; }
+  if (f.slowFrames > 0) tint = [tint[0] * 0.75, tint[1] * 0.85, tint[2]];
+  if (f.flash > 0) tint = [2.2, 2.2, 2.2];
+  if (opts && opts.silhouette) tint = [0.32, 0.36, 0.33];
+  const D = Math.PI / 180;
+
+  // Ground shadow (not part of the rig, stays flat on the floor).
+  if (!(opts && opts.noShadow)) {
+    const span = (Math.max(2, d.segs) - 1) * rig.spacing + seg[0];
+    ellipse(ctx, 0, 0.02, span * 1.05, 0.14, `rgba(0,0,0,${d.hover > 0 ? 0.18 : 0.28})`);
+  }
+
+  ctx.save();
+  ctx.translate(ox * facing, oy);
+  ctx.rotate(tilt * facing * D);
+  ctx.scale(facing, squash);
+  const outline = 'rgba(10,8,6,0.45)';
+  ctx.lineWidth = 0.025;
+  // Legs (drawn behind the body), back side first.
+  for (let side = 0; side < 2; side++) {
+    rig.legs[side].forEach((L, i) => {
+      const idx = side + i * 2;
+      const swing = legSwing === 0 ? 0 : Math.sin(time * 20 + idx * 1.7) * legSwing;
+      ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(swing * D);
+      ctx.fillStyle = rgba(L.color, tint); ctx.fillRect(-L.w / 2, -L.h, L.w, L.h);
+      ctx.restore();
+    });
+  }
+  // Body segments.
+  for (const sgm of rig.segs) {
+    ctx.beginPath(); ctx.ellipse(sgm.x, sgm.y, sgm.w / 2, sgm.h / 2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(sgm.color, tint); ctx.fill(); ctx.strokeStyle = outline; ctx.stroke();
+    ellipse(ctx, sgm.x - sgm.w * 0.08, sgm.y + sgm.h * 0.18, sgm.w * 0.5, sgm.h * 0.28, 'rgba(255,255,255,0.13)');
+  }
+  // Head.
+  ctx.save(); ctx.translate(rig.headX, rig.headY); ctx.rotate(headTilt * D);
+  ctx.beginPath(); ctx.ellipse(0, 0, seg[0] * 0.425, seg[1] * 0.425, 0, 0, Math.PI * 2);
+  ctx.fillStyle = rgba(mix(d.body, d.accent, 0.45), tint); ctx.fill(); ctx.strokeStyle = outline; ctx.stroke();
+  ellipse(ctx, seg[0] * 0.2, seg[1] * 0.12, seg[1] * 0.24, seg[1] * 0.24, rgba([0.08, 0.08, 0.1], tint));
+  ellipse(ctx, seg[0] * 0.23, seg[1] * 0.16, seg[1] * 0.08, seg[1] * 0.08, 'rgba(255,255,255,0.7)');
+  ctx.save(); ctx.translate(seg[0] * 0.3, -seg[1] * 0.1); ctx.rotate(55 * D);
+  ctx.fillStyle = rgba(d.accent, tint); ctx.fillRect(-0.03, -seg[1] * 0.45, 0.06, seg[1] * 0.45); ctx.restore();
+  if (d.horn > 0) {
+    ctx.save(); ctx.translate(seg[0] * 0.25, seg[1] * 0.3); ctx.rotate(150 * D);
+    ctx.fillStyle = rgba(d.accent, tint); ctx.beginPath(); ctx.moveTo(-0.045, 0); ctx.lineTo(0.045, 0); ctx.lineTo(0, -d.horn); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
+  // Wings.
+  if (d.wings) {
+    const flap = 0.55 + 0.45 * Math.sin(time * 55);
+    const wc = (opts && opts.silhouette) ? 'rgba(20,20,20,0.5)' : 'rgba(235,245,255,0.5)';
+    ctx.save(); ctx.translate(rig.backX + rig.spacing * 0.6, rig.bodyY + seg[1] * 0.55); ctx.rotate(25 * D);
+    ellipse(ctx, 0, 0, seg[0] * 1.5, seg[1] * 0.7 * flap, wc); ctx.restore();
+    ctx.save(); ctx.translate(rig.backX + rig.spacing * 0.2, rig.bodyY + seg[1] * 0.5); ctx.rotate(40 * D);
+    ellipse(ctx, 0, 0, seg[0] * 1.5 * 0.85, seg[1] * 0.6 * (1.1 - flap), wc); ctx.restore();
+  }
+  ctx.restore();
+}
+
+// Stage (mirrors StageBuilder.cs, drawn in world space).
+function drawStage(ctx) {
+  // Sky in screen space.
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  g.addColorStop(0, '#2d4a3a'); g.addColorStop(0.55, '#5c8a68'); g.addColorStop(1, '#8fbf8f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND + 2);
+  // Far leaves with a little parallax.
+  ctx.save();
+  ctx.setTransform(DPR * cam.ppu, 0, 0, -DPR * cam.ppu, DPR * (W / 2 - cam.x * 0.6 * cam.ppu), DPR * GROUND);
+  for (let i = 0; i < 7; i++) {
+    const x = -9 + i * 3, s = 3.2 + (i % 3) * 0.9;
+    ellipse(ctx, x, 0.4 + (i % 2) * 0.5 + 0.9, s, s * 1.3, `rgba(${Math.round((0.28 + (i % 2) * 0.05) * 255)},${Math.round(0.5 * 255)},${Math.round(0.34 * 255)},0.85)`);
+    ctx.fillStyle = 'rgba(30,60,40,0.35)'; ctx.fillRect(x - 0.03, -0.2, 0.06, 0.4 + (i % 2) * 0.5 + 0.9);
+  }
+  ctx.restore();
+  cam.worldTx(ctx);
+  // Soil.
+  ctx.fillStyle = '#6b4d33'; ctx.fillRect(-20, -6, 40, 6);
+  ctx.fillStyle = '#4d7f3d'; ctx.fillRect(-20, -0.12, 40, 0.12);
+  // Grass and pebbles in a fixed pattern.
+  for (let i = 0; i < 26; i++) {
+    const x = -12 + i * 0.95 + ((i * 37) % 10) * 0.03, h = 0.35 + ((i * 53) % 7) * 0.09, rot = -12 + ((i * 29) % 9) * 3;
+    ctx.save(); ctx.translate(x, 0); ctx.rotate(rot * Math.PI / 180);
+    ctx.fillStyle = '#457f45'; ctx.beginPath(); ctx.moveTo(-0.05, 0); ctx.lineTo(0.05, 0); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    if (i % 4 === 0) ellipse(ctx, x + 0.4, -0.3 - (i % 3) * 0.25, 0.3, 0.18, '#85694f');
+  }
+  // Twig walls.
+  ctx.fillStyle = '#5a3d26';
+  ctx.fillRect(-STAGE_HALF - 0.75 - 0.08, 0, 0.16, 1.6);
+  ctx.fillRect(STAGE_HALF + 0.75 - 0.08, 0, 0.16, 1.6);
+  ellipse(ctx, -STAGE_HALF - 0.75 + 0.12, 1.2, 0.28, 0.12, '#4f8a43');
+  ellipse(ctx, STAGE_HALF + 0.75 - 0.12, 1.3, 0.28, 0.12, '#4f8a43');
+}
+
+function drawProjectiles(ctx, time) {
+  for (const p of fight.projectiles) {
+    const s = p.move.pSize[0], c = p.move.pColor;
+    ellipse(ctx, p.x, p.y, s * 1.6, s * 1.6, rgba(c, null, 0.25));
+    ellipse(ctx, p.x, p.y, s, s, rgba(c));
+    ellipse(ctx, p.x - s * 0.15, p.y + s * 0.15, s * 0.35, s * 0.35, 'rgba(255,255,255,0.6)');
+    ellipse(ctx, p.x - p.dir * s * 0.7, p.y, s * 0.5, s * 0.35, rgba(c, null, 0.35));
+  }
+}
+
+function drawFx(ctx) {
+  for (const s of fx.sparks) {
+    const k = s.t / 0.26, r = s.size * (0.25 + k * 0.5), a = 1 - k;
+    ctx.strokeStyle = rgba(s.color, null, a); ctx.lineWidth = 0.06 * (1 - k) + 0.01;
+    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const ang = s.seed + i * Math.PI / 3, r0 = r * 0.6, r1 = r * 1.35;
+      ctx.beginPath(); ctx.moveTo(s.x + Math.cos(ang) * r0, s.y + Math.sin(ang) * r0); ctx.lineTo(s.x + Math.cos(ang) * r1, s.y + Math.sin(ang) * r1); ctx.stroke();
+    }
+    if (k < 0.3) ellipse(ctx, s.x, s.y, r * 0.9, r * 0.9, rgba(s.color, null, 0.8 * (1 - k / 0.3)));
+  }
+}
+
+// ---------- HUD ----------
+const hud = {
+  bannerText: '', bannerStart: 0, bannerDur: 0, combos: [null, null],
+  banner(text, dur) { this.bannerText = text; this.bannerStart = now(); this.bannerDur = dur; },
+  combo(isPlayer, hits) { this.combos[isPlayer ? 0 : 1] = { hits, until: now() + 1.1, start: now() }; },
+};
+const now = () => performance.now() / 1000;
+const FONT_D = '"Bowlby One", Impact, "Arial Black", sans-serif';
+const FONT_U = '"Barlow Condensed", "Arial Narrow", sans-serif';
+
+function drawHud(ctx, dt) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const p = fight.player, c = fight.cpu;
+  if (!p) return;
+  const pad = 10, timerW = 54, barH = 15, top = 10;
+  const barW = (W - pad * 2 - timerW) / 2;
+  drawHealth(ctx, p, pad, top, barW, barH, false);
+  drawHealth(ctx, c, W - pad - barW, top, barW, barH, true);
+  // Timer.
+  const secs = Math.max(0, Math.ceil(fight.framesLeft / 60));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(14,20,17,0.7)'; roundRect(ctx, W / 2 - timerW / 2 + 4, top - 4, timerW - 8, 40, 8); ctx.fill();
+  ctx.font = `26px ${FONT_D}`; ctx.fillStyle = secs <= 10 ? '#f2b33d' : '#efe8d6';
+  ctx.fillText(String(secs), W / 2, top + 17);
+  // Names, round pips, status.
+  ctx.font = `600 14px ${FONT_U}`; ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left'; ctx.fillStyle = '#efe8d6'; ctx.fillText(p.data.name.toUpperCase(), pad, top + barH + 22);
+  ctx.textAlign = 'right'; ctx.fillText(c.data.name.toUpperCase() + ' · CPU', W - pad, top + barH + 22);
+  drawPips(ctx, pad + ctx.measureText(p.data.name.toUpperCase()).width * 0 + barW - 10, top + barH + 17, fight.pWins, true);
+  drawPips(ctx, W - pad - barW + 10, top + barH + 17, fight.cWins, false);
+  drawStatus(ctx, p, pad, top + barH + 38, false);
+  drawStatus(ctx, c, W - pad, top + barH + 38, true);
+  // Venom meters along the bottom of the arena.
+  drawMeter(ctx, p, pad, H - 18, W * 0.38, false);
+  drawMeter(ctx, c, W - pad - W * 0.38, H - 18, W * 0.38, true);
+  // Combos.
+  const t = now();
+  [0, 1].forEach(i => {
+    const cb = hud.combos[i]; if (!cb || t > cb.until) return;
+    const k = clamp((t - cb.start) / 0.12, 0, 1), sc = 1.4 - 0.4 * k;
+    ctx.save(); ctx.translate(i === 0 ? pad + 4 : W - pad - 4, H * 0.42); ctx.scale(sc, sc);
+    ctx.textAlign = i === 0 ? 'left' : 'right'; ctx.textBaseline = 'middle';
+    ctx.font = `30px ${FONT_D}`; ctx.lineWidth = 5; ctx.strokeStyle = '#1a1206'; ctx.strokeText(String(cb.hits), 0, 0);
+    ctx.fillStyle = '#f2b33d'; ctx.fillText(String(cb.hits), 0, 0);
+    ctx.font = `700 13px ${FONT_U}`; ctx.fillStyle = '#efe8d6'; ctx.fillText('HITS', 0, 22);
+    ctx.restore();
+  });
+  // Banner.
+  const bt = t - hud.bannerStart;
+  if (hud.bannerText && bt < hud.bannerDur) {
+    const inK = clamp(bt / 0.14, 0, 1), outK = clamp((hud.bannerDur - bt) / 0.2, 0, 1);
+    const sc = reduceMotion ? 1 : 1.6 - 0.6 * inK;
+    ctx.save(); ctx.globalAlpha = outK; ctx.translate(W / 2, H * 0.4); ctx.scale(sc, sc);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const size = Math.min(54, W / (hud.bannerText.length * 0.62 + 1));
+    ctx.font = `${size}px ${FONT_D}`;
+    ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1a1206'; ctx.strokeText(hud.bannerText, 0, 0);
+    ctx.fillStyle = hud.bannerText === 'K.O.' || hud.bannerText === 'GUARD BREAK' ? '#e4573f' : '#f2b33d';
+    ctx.fillText(hud.bannerText, 0, 0);
+    ctx.restore();
+  }
+  // Damage numbers (world anchored).
+  for (const n of fx.numbers) {
+    const k = n.t / 0.8, [sx, sy] = cam.toScreen(n.x, n.y + k * 0.6);
+    ctx.globalAlpha = 1 - k * k;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `${n.heavy ? 26 : 19}px ${FONT_D}`;
+    ctx.lineWidth = 4; ctx.strokeStyle = '#1a1206'; ctx.strokeText(String(n.value), sx, sy);
+    ctx.fillStyle = n.heavy ? '#f2b33d' : '#ffffff'; ctx.fillText(String(n.value), sx, sy);
+    ctx.globalAlpha = 1;
+  }
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function drawHealth(ctx, f, x, y, w, h, right) {
+  const frac = clamp(f.health / f.data.maxHealth, 0, 1);
+  f.shownHealth = f.shownHealth > f.health ? Math.max(f.health, f.shownHealth - f.data.maxHealth * 0.006) : f.health;
+  const lag = clamp(f.shownHealth / f.data.maxHealth, 0, 1);
+  ctx.fillStyle = 'rgba(14,20,17,0.75)'; roundRect(ctx, x - 2, y - 2, w + 4, h + 4, 5); ctx.fill();
+  const fillX = (fr) => right ? x + w * (1 - fr) : x;
+  ctx.fillStyle = '#efe8d6'; ctx.fillRect(fillX(lag), y, w * lag, h);
+  ctx.fillStyle = frac > 0.3 ? '#8fd36a' : '#e4573f';
+  if (f.poisonFrames > 0) ctx.fillStyle = '#b5d14a';
+  ctx.fillRect(fillX(frac), y, w * frac, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(fillX(frac), y, w * frac, h * 0.4);
+  // Guard bar under health.
+  const g = clamp(f.guard / MAX_GUARD, 0, 1);
+  ctx.fillStyle = 'rgba(14,20,17,0.75)'; ctx.fillRect(x, y + h + 3, w, 4);
+  ctx.fillStyle = g < 0.3 ? '#e4573f' : '#7fb2e0'; ctx.fillRect(right ? x + w * (1 - g) : x, y + h + 3, w * g, 4);
+}
+function drawPips(ctx, x, y, wins, fromRight) {
+  for (let i = 0; i < ROUNDS_TO_WIN; i++) {
+    const px = fromRight ? x - i * 14 : x + i * 14;
+    ctx.beginPath(); ctx.arc(px, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = i < wins ? '#f2b33d' : 'rgba(14,20,17,0.7)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(239,232,214,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+}
+function drawStatus(ctx, f, x, y, right) {
+  const tags = [];
+  if (f.poisonFrames > 0) tags.push(['POISON', '#b5d14a']);
+  if (f.slowFrames > 0) tags.push(['SLOW', '#7fb2e0']);
+  ctx.font = `700 12px ${FONT_U}`; ctx.textBaseline = 'alphabetic';
+  let cx = x;
+  for (const [t, col] of tags) {
+    const w = ctx.measureText(t).width + 10;
+    const bx = right ? cx - w : cx;
+    ctx.fillStyle = 'rgba(14,20,17,0.7)'; roundRect(ctx, bx, y - 12, w, 16, 4); ctx.fill();
+    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(t, bx + 5, y);
+    cx = right ? cx - w - 4 : cx + w + 4;
+  }
+}
+function drawMeter(ctx, f, x, y, w, right) {
+  const k = f.meter / MAX_METER, full = f.meter >= MAX_METER;
+  ctx.fillStyle = 'rgba(14,20,17,0.75)'; roundRect(ctx, x - 2, y - 2, w + 4, 12, 4); ctx.fill();
+  ctx.fillStyle = full ? `rgba(192,98,224,${0.75 + 0.25 * Math.sin(now() * 10)})` : '#8d4aa6';
+  ctx.fillRect(right ? x + w * (1 - k) : x, y, w * k, 8);
+  ctx.font = `700 11px ${FONT_U}`; ctx.fillStyle = full ? '#e8b6ff' : '#b9a9bf'; ctx.textBaseline = 'bottom';
+  ctx.textAlign = right ? 'right' : 'left';
+  ctx.fillText(full ? 'VENOM FULL' : 'VENOM', right ? x + w : x, y - 4);
+}
+
+function renderFight(dt, time) {
+  const ctx = fctx;
+  cam.update(dt);
+  drawStage(ctx);
+  if (fight.player) {
+    // CPU first so the player draws on top (same as the Unity sorting).
+    for (const f of [fight.cpu, fight.player]) {
+      cam.worldTx(ctx); ctx.translate(f.x, 0);
+      drawBug(ctx, f, time);
+      if (f.flash > 0) f.flash--;
+    }
+    cam.worldTx(ctx);
+    drawProjectiles(ctx, time);
+    drawFx(ctx);
+  }
+  drawHud(ctx, dt);
+}
+
+// ---------- Control pad ----------
+const zoneCanvas = document.getElementById('zone');
+const zctx = zoneCanvas.getContext('2d');
+const cardEls = [...document.querySelectorAll('.card')];
+const input = {
+  player: null, moves: [null, null, null], selected: 0, blockEl: document.getElementById('block'),
+  stroke: [], strokePointer: null, trailUntil: 0, feedback: '', feedbackColor: '#fff', feedbackUntil: 0,
+  zw: 0, zh: 0,
+  bind(f) {
+    this.player = f;
+    this.moves = [f.data.SA, f.data.SB, f.data.SU];
+    cardEls.forEach((el, i) => {
+      const m = this.moves[i];
+      el.innerHTML = m ? `${m.name}<small>${GESTURE_NAMES[m.gesture]}${i === 2 ? ' · super' : ''}</small>` : '-';
+    });
+    this.select(0);
+  },
+  select(i) { this.selected = i; cardEls.forEach((el, j) => el.classList.toggle('sel', j === i)); },
+  send(cmd) { if (this.player && fight.phase !== Phase.Inactive && !paused) this.player.buffer(cmd); },
+  setBlock(held) { if (this.player) this.player.setBlock(held); this.blockEl.classList.toggle('down', held); },
+  releaseBlock() { this.setBlock(false); keysDown.delete('block'); },
+  traced(shape) {
+    if (!this.player) return;
+    if (shape === G.None) { this.flashFeedback('Try again', '#ff9a80'); sfx.bad(); return; }
+    for (let i = 0; i < 3; i++) {
+      const m = this.moves[i]; if (!m || m.gesture !== shape) continue;
+      if (m.meterCost > this.player.meter) { this.flashFeedback('Need full venom', '#e1a3ff'); sfx.bad(); return; }
+      this.send(i === 0 ? C.SA : (i === 1 ? C.SB : C.SU));
+      this.flashFeedback(m.name, '#9cf0b0'); sfx.ok();
+      return;
+    }
+  },
+  flashFeedback(text, color) { this.feedback = text; this.feedbackColor = color; this.feedbackUntil = now() + 0.9; },
+};
+cardEls.forEach((el, i) => el.addEventListener('pointerdown', e => { e.preventDefault(); input.select(i); }));
+document.querySelectorAll('.btn[data-cmd]').forEach(el => {
+  const cmd = parseInt(el.dataset.cmd, 10);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); sfx.init(); el.classList.add('down'); input.send(cmd); });
+  const up = () => el.classList.remove('down');
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+});
+{
+  const b = input.blockEl;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); sfx.init(); try { b.setPointerCapture(e.pointerId); } catch (_) {} input.setBlock(true); });
+  const up = () => input.setBlock(false);
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+}
+// Swipe zone: points recorded y-up so they match the templates.
+function zonePoint(e) { const r = zoneCanvas.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)]; }
+zoneCanvas.addEventListener('pointerdown', e => {
+  e.preventDefault(); sfx.init();
+  if (input.strokePointer !== null) return;
+  input.strokePointer = e.pointerId; try { zoneCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+  input.stroke = [zonePoint(e)]; input.trailUntil = 0;
+});
+zoneCanvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== input.strokePointer) return;
+  const p = zonePoint(e), last = input.stroke[input.stroke.length - 1];
+  if (dist2(p, last) < Math.max(5, input.zw * 0.023)) return;
+  if (input.stroke.length < 200) input.stroke.push(p);
+});
+function endStroke(e) {
+  if (e.pointerId !== input.strokePointer) return;
+  input.strokePointer = null; input.trailUntil = now() + 0.35;
+  const pts = input.stroke;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of pts) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
+  if (pts.length < 4 || Math.max(maxX - minX, maxY - minY) < Math.max(28, input.zw * 0.11)) return;
+  const res = recognize(pts, input.moves.map(m => m ? m.gesture : G.None));
+  input.traced(res.shape);
+}
+zoneCanvas.addEventListener('pointerup', endStroke);
+zoneCanvas.addEventListener('pointercancel', e => { if (e.pointerId === input.strokePointer) { input.strokePointer = null; input.stroke = []; } });
+
+function renderZone() {
+  const ctx = zctx, w = input.zw, h = input.zh;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2, k = Math.min(w, h) / 340;
+  const m = input.moves[input.selected], shape = m ? m.gesture : G.None;
+  const keys = KEYPOINTS[shape] || [];
+  const size = Math.min(w, h) * 0.6;
+  if (keys.length >= 2) {
+    // Centre the guide on the shape's bounds so arcs sit in the middle of the pad.
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const q of keys) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const ccx = cx - (x0 + x1) / 2 * size, ccy = cy + (y0 + y1) / 2 * size - 8;
+    const path = resample(keys, 32);
+    ctx.fillStyle = 'rgba(239,232,214,0.2)';
+    for (const p of path) { ctx.beginPath(); ctx.arc(ccx + p[0] * size, ccy - p[1] * size, 4 * k + 1.5, 0, Math.PI * 2); ctx.fill(); }
+    const step = keys.length <= 6 ? 1 : 3;
+    let n = 0;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < keys.length && n < 8; i += step) {
+      if (i > 0 && dist2(keys[i], keys[0]) < 0.01) continue;
+      const x = ccx + keys[i][0] * size, y = ccy - keys[i][1] * size, r = Math.max(10, 17 * k);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = n === 0 ? 'rgba(242,179,61,0.85)' : 'rgba(242,179,61,0.5)'; ctx.fill();
+      ctx.font = `${Math.round(r * 1.15)}px ${FONT_D}`; ctx.fillStyle = '#26180a'; ctx.fillText(String(n + 1), x, y + 1);
+      n++;
+    }
+  }
+  // Hint and feedback.
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.font = `500 ${Math.round(clamp(13 * k, 11, 15))}px ${FONT_U}`; ctx.fillStyle = 'rgba(239,232,214,0.6)';
+  const ready = m && input.player && m.meterCost > 0 && input.player.meter >= m.meterCost;
+  const hint = keys.length >= 2 ? GESTURE_HINTS[shape] + (m && m.meterCost > 0 ? (ready ? ' · venom ready' : ' · needs full venom') : '') : 'Tap a move above to see its shape';
+  ctx.fillText(hint, cx, h - 6);
+  const t = now();
+  if (input.feedback && t < input.feedbackUntil) {
+    ctx.textBaseline = 'top'; ctx.font = `${Math.round(clamp(20 * k, 15, 24))}px ${FONT_D}`;
+    ctx.globalAlpha = clamp((input.feedbackUntil - t) / 0.25, 0, 1);
+    ctx.fillStyle = input.feedbackColor; ctx.fillText(input.feedback.toUpperCase(), cx, 8); ctx.globalAlpha = 1;
+  }
+  // Trail.
+  if (input.strokePointer !== null || t < input.trailUntil) {
+    const pts = input.stroke;
+    ctx.strokeStyle = 'rgba(140,255,190,0.95)'; ctx.lineWidth = Math.max(6, 10 * k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (input.strokePointer === null) ctx.globalAlpha = clamp((input.trailUntil - t) / 0.35, 0, 1);
+    ctx.beginPath();
+    pts.forEach((p, i) => { const x = cx + p[0], y = cy - p[1]; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+function updateCards() {
+  if (!input.player) return;
+  const m = input.moves[2];
+  cardEls[2].classList.toggle('ready', !!m && input.player.meter >= m.meterCost);
+}
+
+// Keyboard (desktop).
+const keysDown = new Set();
+const KEYMAP = { KeyJ: C.PL, KeyK: C.PH, KeyN: C.KL, KeyM: C.KH };
+window.addEventListener('keydown', e => {
+  if (fight.phase === Phase.Inactive || paused) return;
+  sfx.init();
+  if (e.code === 'Space') { e.preventDefault(); if (!keysDown.has('block')) { keysDown.add('block'); input.setBlock(true); } return; }
+  if (e.repeat) return;
+  if (KEYMAP[e.code]) { input.send(KEYMAP[e.code]); return; }
+  const n = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code];
+  if (n !== undefined) {
+    input.select(n);
+    const m = input.moves[n]; if (m) input.traced(m.gesture);
+  }
+  if (e.code === 'Escape' || e.code === 'KeyP') setPaused(true);
+});
+window.addEventListener('keyup', e => { if (e.code === 'Space') { keysDown.delete('block'); input.setBlock(false); } });
+
+// ---------- Menus ----------
+const selectEl = document.getElementById('select'), resultEl = document.getElementById('result'), pauseEl = document.getElementById('pauseMenu');
+const pauseBtn = document.getElementById('pauseBtn');
+let chosen = ROSTER[0], lastCpu = null, paused = false;
+const DEMO_MODE = location.hash === '#demo';
+
+function renderRoster() {
+  const wins = Progress.wins;
+  document.getElementById('winsChip').textContent = wins === 1 ? '1 win' : `${wins} wins`;
+  const root = document.getElementById('roster');
+  root.innerHTML = '';
+  ROSTER.forEach(b => {
+    const unlocked = Progress.unlocked(b);
+    const el = document.createElement('button');
+    el.className = 'pick' + (b === chosen ? ' sel' : '') + (unlocked ? '' : ' locked');
+    el.setAttribute('aria-pressed', b === chosen ? 'true' : 'false');
+    const cv = document.createElement('canvas');
+    const info = document.createElement('div');
+    info.style.minWidth = '0';
+    info.innerHTML = unlocked
+      ? `<b>${b.name}</b><span>${b.tagline}</span><em>${b.maxHealth} HP${b.specialClass ? ' · special class' : ''}</em>`
+      : `<b>${b.name}</b><span>Locked</span><em>Win ${b.unlockWins} fights</em>`;
+    el.append(cv, info);
+    el.addEventListener('click', () => { if (!unlocked) return; chosen = b; renderRoster(); });
+    root.appendChild(el);
+    drawPortrait(cv, b, !unlocked);
+  });
+  if (!Progress.unlocked(chosen)) chosen = ROSTER[0];
+}
+function drawPortrait(cv, b, silhouette) {
+  const w = 64, h = 48; cv.width = w * DPR; cv.height = h * DPR;
+  const ctx = cv.getContext('2d');
+  const span = (Math.max(2, b.segs) - 1) * b.segSize[0] * 0.78 + b.segSize[0] * 1.6;
+  const ppu = Math.min(w / (span + 0.3), h / (b.hover + LEG_LENGTH + b.segSize[1] * 1.6 + 0.3));
+  ctx.setTransform(DPR * ppu, 0, 0, -DPR * ppu, DPR * w / 2, DPR * (h - 4));
+  const f = { data: b, rig: buildRig(b), facing: 1, state: S.Idle, frame: 0, poisonFrames: 0, slowFrames: 0, flash: 0 };
+  drawBug(ctx, f, 0, { silhouette, noShadow: false });
+}
+document.getElementById('fightBtn').addEventListener('click', () => {
+  sfx.init();
+  lastCpu = ROSTER[Math.floor(Math.random() * ROSTER.length)];
+  beginMatch();
+});
+document.getElementById('rematchBtn').addEventListener('click', () => { sfx.init(); beginMatch(); });
+document.getElementById('changeBtn').addEventListener('click', () => { fight.stop(); showSelect(); });
+document.getElementById('soundBtn').addEventListener('click', e => {
+  sfx.on = !sfx.on; e.currentTarget.textContent = sfx.on ? 'Sound on' : 'Sound off';
+  try { localStorage.setItem('bugfighter.sound', sfx.on ? '1' : '0'); } catch (_) {}
+  if (sfx.on) { sfx.init(); sfx.ok(); }
+});
+try { if (localStorage.getItem('bugfighter.sound') === '0') { sfx.on = false; document.getElementById('soundBtn').textContent = 'Sound off'; } } catch (_) {}
+pauseBtn.addEventListener('click', () => setPaused(true));
+document.getElementById('resumeBtn').addEventListener('click', () => setPaused(false));
+document.getElementById('quitBtn').addEventListener('click', () => { setPaused(false); fight.stop(); showSelect(); });
+function setPaused(v) {
+  if (fight.phase === Phase.Inactive || fight.phase === Phase.MatchEnd) v = false;
+  paused = v; pauseEl.hidden = !v;
+  if (v) input.releaseBlock();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && fight.phase !== Phase.Inactive && fight.phase !== Phase.MatchEnd) setPaused(true); });
+
+function showSelect() { resultEl.hidden = true; pauseEl.hidden = true; pauseBtn.hidden = true; selectEl.hidden = false; renderRoster(); }
+function beginMatch() {
+  selectEl.hidden = true; resultEl.hidden = true;
+  fight.startMatch(chosen, lastCpu);
+  input.bind(fight.player);
+  pauseBtn.hidden = false;
+}
+fight.onMatchEnd = won => {
+  pauseBtn.hidden = true;
+  const wins = Progress.wins;
+  const t = document.getElementById('resultTitle');
+  t.textContent = won ? 'YOU WIN' : 'YOU LOSE'; t.className = won ? 'win' : 'lose';
+  document.getElementById('resultInfo').textContent = `${fight.player.data.name} vs ${fight.cpu.data.name} · ${fight.pWins}–${fight.cWins} · ${wins} total ${wins === 1 ? 'win' : 'wins'}`;
+  const newly = won ? ROSTER.filter(b => b.unlockWins === wins && b.unlockWins > 0) : [];
+  const next = ROSTER.filter(b => b.unlockWins > wins).sort((a, b) => a.unlockWins - b.unlockWins)[0];
+  document.getElementById('unlock').textContent = newly.length ? `New bug unlocked: ${newly.map(b => b.name).join(', ')}!`
+    : (next ? `${next.unlockWins - wins} more ${next.unlockWins - wins === 1 ? 'win' : 'wins'} to unlock ${next.name}` : 'Every bug unlocked');
+  resultEl.hidden = false;
+  if (DEMO_MODE) setTimeout(() => { lastCpu = ROSTER[Math.floor(Math.random() * ROSTER.length)]; chosen = ROSTER[Math.floor(Math.random() * ROSTER.length)]; beginMatch(); }, 2500);
+};
+
+// ---------- Sizing + main loop ----------
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  const r = fightCanvas.getBoundingClientRect();
+  W = Math.max(1, r.width); H = Math.max(1, r.height); GROUND = H * 0.8;
+  fightCanvas.width = Math.round(W * DPR); fightCanvas.height = Math.round(H * DPR);
+  const z = zoneCanvas.getBoundingClientRect();
+  input.zw = Math.max(1, z.width); input.zh = Math.max(1, z.height);
+  zoneCanvas.width = Math.round(input.zw * DPR); zoneCanvas.height = Math.round(input.zh * DPR);
+  pauseBtn.style.top = '58px';
+}
+window.addEventListener('resize', resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(document.getElementById('app'));
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+let last = performance.now(), acc = 0;
+function frame(t) {
+  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  if (!paused) {
+    acc += dt;
+    let steps = 0;
+    while (acc >= SIM_DT && steps < 6) { fight.step(); acc -= SIM_DT; steps++; }
+    if (steps === 6) acc = 0;
+    fx.update(dt);
+  }
+  const time = t / 1000;
+  renderFight(paused ? 0 : dt, time);
+  renderZone();
+  updateCards();
+  requestAnimationFrame(frame);
+}
+
+resize();
+renderRoster();
+// Idle background behind the menu: two bugs facing off.
+fight.startMatch(ROSTER[0], ROSTER[3]); fight.stop(); hud.bannerText = '';
+input.bind(fight.player);
+if (DEMO_MODE) { lastCpu = ROSTER[1]; beginMatch(); }
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => renderRoster());
+requestAnimationFrame(frame);
+window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Progress };
+</script>

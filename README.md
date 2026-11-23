@@ -1,5 +1,15 @@
 # Bug Fighter – Unity prototype (portrait, vs CPU)
 
+## Browser demo (`web/index.html`)
+A single-file HTML5 port of this prototype that runs on any phone or desktop browser, with no install.
+It uses the same 10 bugs and frame data, the same 60 Hz fixed-step fight simulation and FSM, the same CPU AI and the same
+gesture recognizer as the C# code. Open `web/index.html` in a browser.
+- Touch: the same control pad as the Unity build. Keyboard: J/K punch, N/M kick, Space block, 1/2/3 specials, P pause.
+- Extras over the Unity build: sound effects, a pause menu, trailing health bars and status tags.
+  Projectiles keep flying after a KO instead of freezing in mid-air.
+- `index.html#demo` runs endless CPU vs CPU matches (attract mode / soak test).
+- Wins are saved in the browser's localStorage (`bugfighter.wins`), separate from the Unity PlayerPrefs.
+
 ## Setup (about 5 minutes)
 1. Create a project in Unity 6 (or 2022.3 LTS) with the **Universal 2D** template.
 2. Package Manager: make sure **Input System** is installed (say Yes to the restart prompt).
