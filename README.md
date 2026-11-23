@@ -1,0 +1,46 @@
+# Bug Fighter – Unity prototype (portrait, vs CPU)
+
+## Setup (about 5 minutes)
+1. Create a project in Unity 6 (or 2022.3 LTS) with the **Universal 2D** template.
+2. Package Manager: make sure **Input System** is installed (say Yes to the restart prompt).
+   TextMeshPro ships with Unity 6; on 2022.3 install it and accept "Import TMP Essentials" when asked.
+3. Copy the `Assets/BugFighter` folder from this zip into your project's `Assets` folder.
+4. Menu bar: **Bug Fighter > Setup Project (roster + scene)**. This generates 10 bugs, 70 move
+   assets, the roster and `Assets/BugFighter/Scenes/Fight.unity`, and sets portrait orientation.
+5. Set the Game view to a portrait phone size (e.g. 1080x1920) and press Play. Mouse works as touch.
+6. Phone build: File > Build Settings > Android > Build And Run.
+
+## How it plays
+- Top 58% of the screen is the fight; the bottom 42% is controls.
+- Movement is automatic: each bug walks to its own preferred range.
+- Buttons: weak/strong punch, weak/strong kick, hold Block.
+- Swipe zone: tap one of the three move cards to see numbered points, then trace that shape.
+  Two specials are free; the super (third card) needs a full venom meter.
+- Combos: a hit that connects can cancel upward, weak > strong > special > super.
+- Blocking drains the guard bar; an empty guard breaks. Some moves are unblockable or armored.
+- Best of 3 rounds, 60 seconds each. Wins unlock Spider (3), Stink Bug (6), Mantis (10).
+
+## Tuning without code
+Every bug is a `BugData` asset in `Assets/BugFighter/Data/Bugs`; every attack is a `MoveData`
+asset in `Data/Moves` (startup/active/recovery frames, damage, hitbox, knockback, projectile,
+poison, slow, armor, gesture shape). Edit them in the Inspector. "Rebuild Roster Assets"
+regenerates the defaults and overwrites your edits.
+
+## Code map
+- `Scripts/Combat` – Fighter (FSM host), FighterStates, FightManager (fixed 60 Hz tick, hitbox vs
+  hurtbox, hit-stop, rounds), AIBrain, Projectile, ComponentPool, CombatBox.
+- `Scripts/Data` – ScriptableObjects and enums.
+- `Scripts/UI` – ControlPad, GestureZone, GestureRecognizer/Library, HudView, MenuView.
+- `Scripts/Presentation` – placeholder bug rig, camera, sparks, damage numbers, haptics.
+- `Scripts/Game` – GameBootstrap (builds everything at runtime), Progress.
+- `Editor` – the Bug Fighter menu.
+
+## Differences from the written spec
+- Camera zoom/shake and hit-stop are hand-written rather than Cinemachine/PrimeTween, so the
+  project has no third-party dependencies to break. Hit-stop is a frame counter in the fixed tick.
+- Haptics: install CandyCoded.HapticFeedback and add `BUGFIGHTER_CANDYCODED` to Scripting Define
+  Symbols; without it heavy hits use the plain device vibration.
+- No Jump state: movement is automatic and grounded. States are Idle, Walk, Block, Attack,
+  Hitstun, Blockstun, Knockdown, GetUp, KO, Victory.
+- Online play, accounts and matchmaking are not in this build. Fighters take input only through
+  `BufferCommand` / `SetBlockHeld`, which is where a network brain plugs in.
