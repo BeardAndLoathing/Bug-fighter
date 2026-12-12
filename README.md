@@ -2,8 +2,15 @@
 
 ## Browser demo (`web/index.html`)
 A single-file HTML5 port of this prototype that runs on any phone or desktop browser, with no install.
-It uses the same 10 bugs and frame data, the same 60 Hz fixed-step fight simulation and FSM, the same CPU AI and the same
-gesture recognizer as the C# code. Open `web/index.html` in a browser.
+It started as a port of the C# code (same 60 Hz fixed-step fight simulation, FSM, CPU AI and gesture recognizer) and is now
+ahead of it: 15 bugs and the new input types below exist only in the browser version. Open `web/index.html` in a browser.
+- Special-move inputs (swipe zone), 21 in total:
+  - Traced shapes: quarter circles, half circle, circle, X, T, V, Z, star, uppercut motion (forward, down, down-forward),
+    back-forward, down-up, zigzag, spiral, triangle and square. Closed shapes can start anywhere and go either direction.
+  - Charge flicks: hold still for about 0.35 s, then flick forward or up.
+  - Tap sequences: rapid taps (4 fast), drumroll (left, right, left, right halves) and tap, tap, hold.
+- New fighters: Grasshopper (kicks), Pill Bug (charge moves, armored rolls), Hornet (rushdown with poison), Firefly
+  (light-based zoner with slows) and Scorpion (grappler with a tail spear and a circle-motion command grab).
 - Touch: the same control pad as the Unity build. Keyboard: J/K punch, N/M kick, Space block, 1/2/3 specials, P pause.
 - Extras over the Unity build: sound effects, a pause menu, trailing health bars and status tags.
   Projectiles keep flying after a KO instead of freezing in mid-air.

@@ -13,7 +13,8 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = join(here, '..', 'web', 'index.html');
-const PORT = 9333, TIMEOUT_MS = 120000;
+const BASE_PORT = 9333, TIMEOUT_MS = 120000;
+let runIndex = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const candidates = [
@@ -29,6 +30,7 @@ const BROWSER = candidates.find(p => existsSync(p));
 if (!BROWSER) { console.error('No Edge or Chrome found. Set BF_BROWSER to the browser executable.'); process.exit(3); }
 
 async function runOne(testFile) {
+  const PORT = BASE_PORT + runIndex++; // fresh port per file, so a slow-closing browser can't answer
   const prof = mkdtempSync(join(tmpdir(), 'bftest-'));
   const browser = spawn(BROWSER, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`,
     '--window-size=420,860', '--no-first-run', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
@@ -52,7 +54,12 @@ async function runOne(testFile) {
     await send('Runtime.enable');
     await send('Page.enable');
     await send('Page.navigate', { url: pathToFileURL(PAGE).href });
-    await sleep(1500);
+    for (let i = 0; i < 50; i++) { // wait until the game has booted
+      const r = await send('Runtime.evaluate', { expression: 'typeof BF', returnByValue: true });
+      if (r.result?.result?.value === 'object') break;
+      await sleep(200);
+    }
+    await sleep(300);
     const res = await Promise.race([
       send('Runtime.evaluate', { expression: readFileSync(testFile, 'utf8'), awaitPromise: true, returnByValue: true }),
       sleep(TIMEOUT_MS).then(() => ({ result: { exceptionDetails: { exception: { description: `timed out after ${TIMEOUT_MS / 1000}s` } } } })),

@@ -318,7 +318,12 @@ const KNOCKDOWN_FRAMES = 45, GETUP_FRAMES = 18, LEG_LENGTH = 0.34;
 
 const S = { Idle: 0, Walk: 1, Block: 2, Attack: 3, Hitstun: 4, Blockstun: 5, Knockdown: 6, GetUp: 7, KO: 8, Victory: 9 };
 const Tier = { Light: 1, Heavy: 2, Special: 3, Super: 4 };
-const G = { None: 0, QF: 1, QB: 2, Semi: 3, Circle: 4, Cross: 5, Tee: 6, Vee: 7, Zed: 8, Star: 9 };
+// Special-move inputs: traced shapes (1-16), charge flicks (17-18: hold still, then swipe) and tap sequences (19-21).
+const G = { None: 0, QF: 1, QB: 2, Semi: 3, Circle: 4, Cross: 5, Tee: 6, Vee: 7, Zed: 8, Star: 9,
+  DP: 10, BackFwd: 11, DownUp: 12, Zig: 13, Spiral: 14, Triangle: 15, Square: 16,
+  Charge: 17, ChargeUp: 18, Mash: 19, Drum: 20, TapHold: 21 };
+const CHARGE_SHAPES = new Set([G.Charge, G.ChargeUp]), TAP_SHAPES = new Set([G.Mash, G.Drum, G.TapHold]);
+const CLOSED_SHAPES = new Set([G.Circle, G.Triangle, G.Square]); // can be started anywhere, drawn either way round
 const C = { None: 0, PL: 1, PH: 2, KL: 3, KH: 4, SA: 5, SB: 6, SU: 7 };
 const Phase = { Inactive: 0, Intro: 1, Fighting: 2, RoundEnd: 3, MatchEnd: 4 };
 
@@ -394,6 +399,11 @@ const FORMS = {
   'Millipede': { body: [0.56, 0.14, 0.66], accent: [1, 0.5, 0.08], glow: [0.85, 1, 0.2], scale: 1.06, legLen: 0.66, segmented: 4, torso: [0.34, 0.66], head: [0.26, 0.22], antenna: 0.24, mandible: 0.1, arms: 4, upper: 0.22, fore: 0.22, armW: 0.05, abd: null, limb: [1, 0.52, 0.1], spikes: 4 },
   'Spider': { body: [0.2, 0.16, 0.3], accent: [0.9, 0.1, 0.12], glow: [1, 0.08, 0.05], torso: [0.4, 0.46], abd: [0.62, 0.54], abdHang: -15, mark: true, head: [0.26, 0.22], eyes: 'spider', mandible: 0, fangs: true, antenna: 0, arms: 3, hand: 'claw', legW: 0.06, armW: 0.05, upper: 0.31, fore: 0.33, legLen: 0.8, limb: [0.22, 0.16, 0.3], spiky: true },
   'Stink Bug': { body: [0.42, 0.72, 0.14], accent: [0.12, 0.3, 0.05], glow: [1, 0.55, 0.1], shield: true, torso: [0.54, 0.62], abd: null, head: [0.22, 0.2], antenna: 0.34, mandible: 0.08 },
+  'Grasshopper': { body: [0.42, 0.78, 0.18], accent: [0.16, 0.42, 0.08], glow: [1, 0.85, 0.15], scale: 1.04, legLen: 0.9, legW: 0.09, torso: [0.32, 0.55], abd: [0.62, 0.24], abdHang: -60, head: [0.3, 0.3], eyes: 'compound', eye: 0.06, eyeColor: [0.35, 0.25, 0.1], antenna: 0.6, mandible: 0.08, wings: 'mantis', spiky: true },
+  'Pill Bug': { body: [0.46, 0.5, 0.55], accent: [0.22, 0.24, 0.28], glow: [0.4, 0.9, 1], scale: 0.98, segmented: 4, torso: [0.52, 0.62], abd: null, head: [0.24, 0.2], antenna: 0.32, mandible: 0.04, wings: 'shell', shellColor: [0.58, 0.62, 0.68], arms: 3, legW: 0.08, armW: 0.07, spikes: 0 },
+  'Hornet': { body: [0.2, 0.12, 0.08], accent: [0.85, 0.5, 0.05], glow: [1, 0.3, 0.05], scale: 1.02, torso: [0.42, 0.5], abd: [0.56, 0.34], abdHang: -45, stripes: true, stinger: true, abdColor: [1, 0.72, 0.05], head: [0.3, 0.27], headColor: [0.95, 0.65, 0.1], eyes: 'compound', eye: 0.08, eyeColor: [0.45, 0.08, 0.05], antenna: 0.24, mandible: 0.16, wings: 'bee', limb: [0.3, 0.16, 0.06] },
+  'Firefly': { body: [0.18, 0.16, 0.14], accent: [0.95, 0.45, 0.1], glow: [1, 0.95, 0.4], torso: [0.38, 0.5], abd: [0.52, 0.32], abdHang: -40, abdColor: [1, 0.92, 0.45], abdGlow: [1, 0.95, 0.35], head: [0.26, 0.22], headColor: [0.95, 0.42, 0.12], antenna: 0.4, mandible: 0.06, wings: 'shell', shellColor: [0.15, 0.14, 0.12] },
+  'Scorpion': { body: [0.6, 0.36, 0.12], accent: [0.28, 0.12, 0.04], glow: [1, 0.25, 0.05], scale: 1.08, torso: [0.5, 0.6], abd: null, tail: true, stingColor: [0.15, 0.05, 0.03], head: [0.3, 0.24], eyes: 'spider', antenna: 0, mandible: 0.1, hand: 'claw', armW: 0.1, upper: 0.28, fore: 0.3, legW: 0.08, spikes: 3 },
   'Mantis': { body: [0.36, 0.88, 0.2], accent: [0.1, 0.42, 0.06], glow: [0.9, 1, 0.2], scale: 1.12, legLen: 0.82, torso: [0.28, 0.58], abd: [0.64, 0.22], abdHang: -55, headShape: 'tri', head: [0.28, 0.26], eyes: 'compound', eye: 0.07, eyeColor: [1, 0.85, 0.1], antenna: 0.3, mandible: 0.06, hand: 'scythe', upper: 0.3, fore: 0.36, wings: 'mantis', legW: 0.06, armW: 0.06 },
 };
 
@@ -408,15 +418,15 @@ const ROSTER = [
   Bug('Roach', 'Fast and hard to kill', 0.85, -1, 1, b => {
     b.maxHealth = 115; b.walkSpeed = 3; b.range = 1.2;
     Look(b, [0.45, 0.28, 0.14], [0.25, 0.15, 0.08], 3, 0.5, 0.34, 3);
-    b.SA = Special('Skitter Strike', G.QF, m => { m.damage = 9; m.lunge = 9; Frames(m, 6, 5, 16); });
+    b.SA = Special('Skitter Strike', G.BackFwd, m => { m.damage = 9; m.lunge = 9; Frames(m, 6, 5, 16); });
     b.SB = Special('Hard Shell', G.Circle, m => { m.armored = true; m.knockdown = true; m.lunge = 2.5; Frames(m, 14, 5, 22); });
     b.SU = Super('Unkillable', G.Zed, m => { m.damage = 26; m.armored = true; m.lunge = 4; });
   }),
   Bug('Beetle', 'Slow, armored heavy hitter', 1.3, 2, 1.05, b => {
     b.maxHealth = 130; b.walkSpeed = 1.7; b.range = 1.3; b.horn = 0.5;
     Look(b, [0.15, 0.25, 0.4], [0.08, 0.12, 0.2], 3, 0.6, 0.55, 3);
-    b.SA = Special('Horn Toss', G.Semi, m => { m.damage = 16; m.knockdown = true; m.knockback = 6; Frames(m, 12, 4, 24); });
-    b.SB = Special('Shell Charge', G.QF, m => { m.damage = 14; m.armored = true; m.lunge = 5; Frames(m, 12, 8, 24); });
+    b.SA = Special('Horn Toss', G.DP, m => { m.damage = 16; m.knockdown = true; m.knockback = 6; Frames(m, 12, 4, 24); });
+    b.SB = Special('Shell Charge', G.Charge, m => { m.damage = 14; m.armored = true; m.lunge = 5; Frames(m, 12, 8, 24); });
     b.SU = Super('Goliath Slam', G.Star, m => { m.damage = 36; m.armored = true; m.guardDamage = 100; Frames(m, 20, 6, 34); });
   }),
   Bug('Bee', 'Keeps away with stingers', 0.9, 0, 1.15, b => {
@@ -424,19 +434,19 @@ const ROSTER = [
     Look(b, [0.95, 0.75, 0.1], [0.15, 0.12, 0.1], 3, 0.42, 0.4, 3);
     b.SA = Special('Stinger Shot', G.QF, m => { m.damage = 9; m.poisonFrames = 120; Shot(m, 8, 0.25, 80, [1, 0.9, 0.3, 1]); });
     b.SB = Special('Dive Bomb', G.Vee, m => { m.lunge = 7; Frames(m, 9, 6, 20); });
-    b.SU = Super('Hive Fury', G.Circle, m => { m.damage = 28; m.poisonFrames = 240; m.poisonDmg = 2; Shot(m, 7, 0.8, 120, [1, 0.8, 0.1, 1]); });
+    b.SU = Super('Hive Fury', G.Spiral, m => { m.damage = 28; m.poisonFrames = 240; m.poisonDmg = 2; Shot(m, 7, 0.8, 120, [1, 0.8, 0.1, 1]); });
   }),
   Bug('Fly', 'Fastest, fragile', 0.75, -2, 0.95, b => {
     b.maxHealth = 75; b.walkSpeed = 3.4; b.range = 1.15; b.wings = true;
     Look(b, [0.25, 0.35, 0.3], [0.6, 0.15, 0.15], 2, 0.5, 0.42, 3);
-    b.SA = Special('Buzz Blitz', G.Zed, m => { m.damage = 8; m.lunge = 10; Frames(m, 5, 5, 14); });
+    b.SA = Special('Buzz Blitz', G.Zig, m => { m.damage = 8; m.lunge = 10; Frames(m, 5, 5, 14); });
     b.SB = Special('Gut Spray', G.QB, m => { m.damage = 6; m.slowFrames = 180; Shot(m, 5, 0.4, 90, [0.6, 0.7, 0.3, 1]); });
-    b.SU = Super('Maggot Storm', G.Cross, m => { m.damage = 24; m.lunge = 6; Frames(m, 7, 8, 26); });
+    b.SU = Super('Maggot Storm', G.Mash, m => { m.damage = 24; m.lunge = 6; Frames(m, 7, 8, 26); });
   }),
   Bug('Termite', 'Chews through guards', 0.95, 0, 1, b => {
     b.maxHealth = 95; b.walkSpeed = 2.2; b.range = 1.25;
     Look(b, [0.9, 0.82, 0.62], [0.6, 0.4, 0.2], 3, 0.42, 0.38, 3);
-    b.SA = Special('Wood Chipper', G.Circle, m => { m.damage = 8; m.chip = 5; m.guardDamage = 60; Frames(m, 9, 8, 20); });
+    b.SA = Special('Wood Chipper', G.Drum, m => { m.damage = 8; m.chip = 5; m.guardDamage = 60; Frames(m, 9, 8, 20); });
     b.SB = Special('Soldier Snap', G.QF, m => { m.damage = 13; m.lunge = 3; });
     b.SU = Super('Mound Collapse', G.Tee, m => { m.damage = 26; m.unblockable = true; Frames(m, 22, 6, 30); });
   }),
@@ -445,21 +455,21 @@ const ROSTER = [
     Look(b, [0.35, 0.2, 0.3], [0.8, 0.5, 0.2], 7, 0.3, 0.3, 7);
     b.SA = Special('Coil Whip', G.Semi, m => { m.damage = 11; Box(m, 2.6, 0.8); Frames(m, 12, 5, 22); });
     b.SB = Special('Toxin Secretion', G.Vee, m => { m.damage = 5; m.poisonFrames = 300; m.poisonDmg = 2; Box(m, 1.9, 0.9); });
-    b.SU = Super('Thousand Legs', G.Zed, m => { m.lunge = 5; Box(m, 2.4, 1.2); });
+    b.SU = Super('Thousand Legs', G.Mash, m => { m.lunge = 5; Box(m, 2.4, 1.2); });
   }),
   Bug('Spider', 'Webs and venom', 1, 0, 1.1, b => {
     b.maxHealth = 95; b.walkSpeed = 2.5; b.range = 1.4; b.specialClass = true; b.unlockWins = 3;
     Look(b, [0.18, 0.16, 0.2], [0.75, 0.1, 0.1], 2, 0.6, 0.5, 4);
     b.SA = Special('Web Shot', G.QF, m => { m.damage = 5; m.slowFrames = 240; Shot(m, 7, 0.45, 90, [1, 1, 1, 1]); });
-    b.SB = Special('Fang Pounce', G.Semi, m => { m.damage = 11; m.lunge = 8; m.poisonFrames = 180; Frames(m, 9, 6, 20); });
-    b.SU = Super('Cocoon', G.Star, m => { m.damage = 28; m.slowFrames = 300; });
+    b.SB = Special('Fang Pounce', G.DownUp, m => { m.damage = 11; m.lunge = 8; m.poisonFrames = 180; Frames(m, 9, 6, 20); });
+    b.SU = Super('Cocoon', G.Spiral, m => { m.damage = 28; m.slowFrames = 300; });
   }),
   Bug('Stink Bug', 'Gas clouds and a tough shield', 1.05, 1, 1, b => {
     b.maxHealth = 110; b.walkSpeed = 2; b.range = 1.3; b.unlockWins = 6;
     Look(b, [0.4, 0.5, 0.25], [0.25, 0.3, 0.15], 2, 0.7, 0.5, 3);
     b.SA = Special('Stink Cloud', G.Circle, m => { m.damage = 6; m.poisonFrames = 300; m.poisonDmg = 2; Shot(m, 2.5, 0.9, 200, [0.6, 0.75, 0.2, 0.7]); });
     b.SB = Special('Shield Bash', G.QF, m => { m.damage = 13; m.armored = true; m.lunge = 4; });
-    b.SU = Super('Noxious Blast', G.Cross, m => { m.damage = 24; m.unblockable = true; m.poisonFrames = 300; m.poisonDmg = 2; Frames(m, 18, 6, 30); });
+    b.SU = Super('Noxious Blast', G.TapHold, m => { m.damage = 24; m.unblockable = true; m.poisonFrames = 300; m.poisonDmg = 2; Frames(m, 18, 6, 30); });
   }),
   Bug('Mantis', 'Deadly scythes, glass jaw', 1.2, 0, 1.2, b => {
     b.maxHealth = 90; b.walkSpeed = 2.3; b.range = 1.5; b.unlockWins = 10;
@@ -467,6 +477,41 @@ const ROSTER = [
     b.SA = Special('Scythe Slash', G.Vee, m => { m.damage = 15; Box(m, 2, 1); Frames(m, 7, 4, 20); });
     b.SB = Special('Raptor Grab', G.QB, m => { m.unblockable = true; m.knockdown = true; Box(m, 1.2, 0.9); Frames(m, 14, 3, 26); });
     b.SU = Super('Guillotine', G.Tee, m => { m.damage = 38; Frames(m, 12, 5, 34); });
+  }),
+  Bug('Grasshopper', 'Kick specialist with springy legs', 1, -1, 1.15, b => {
+    b.maxHealth = 90; b.walkSpeed = 2.8; b.range = 1.45;
+    Look(b, [0.45, 0.75, 0.2], [0.2, 0.4, 0.1], 3, 0.42, 0.34, 3);
+    b.SA = Special('Spring Kick', G.ChargeUp, m => { m.kind = 'highkick'; m.damage = 13; m.knockdown = true; m.knockback = 5; Box(m, 1.3, 1.3, 1.1); Frames(m, 6, 5, 22); });
+    b.SB = Special('Leg Flurry', G.Mash, m => { m.kind = 'kick'; m.damage = 12; Box(m, 1.7, 0.8, 0.7); Frames(m, 8, 10, 18); m.meterGain = 14; });
+    b.SU = Super('Plague Storm', G.Zig, m => { m.damage = 28; m.lunge = 7; Frames(m, 8, 8, 28); });
+  }),
+  Bug('Pill Bug', 'Rolls into an armored ball', 1.1, 1, 0.95, b => {
+    b.maxHealth = 125; b.walkSpeed = 1.8; b.range = 1.15;
+    Look(b, [0.45, 0.48, 0.52], [0.25, 0.27, 0.3], 4, 0.4, 0.4, 3);
+    b.SA = Special('Ball Roll', G.Charge, m => { m.damage = 13; m.armored = true; m.lunge = 9; Frames(m, 10, 10, 20); });
+    b.SB = Special('Shell Bounce', G.ChargeUp, m => { m.damage = 12; m.knockdown = true; m.knockback = 5; Box(m, 1.3, 1.2, 1.0); Frames(m, 7, 5, 24); });
+    b.SU = Super('Boulder Crash', G.Square, m => { m.damage = 32; m.armored = true; m.lunge = 6; m.guardDamage = 70; Frames(m, 12, 8, 32); });
+  }),
+  Bug('Hornet', 'Relentless stinging rushdown', 1.05, -1, 1, b => {
+    b.maxHealth = 90; b.walkSpeed = 3.1; b.range = 1.25; b.wings = true;
+    Look(b, [0.9, 0.6, 0.1], [0.15, 0.08, 0.05], 3, 0.42, 0.4, 3);
+    b.SA = Special('Stinger Jab', G.Mash, m => { m.damage = 10; m.poisonFrames = 150; Frames(m, 5, 4, 14); });
+    b.SB = Special('Dive Sting', G.DP, m => { m.damage = 14; m.knockdown = true; m.lunge = 6; Frames(m, 8, 5, 22); });
+    b.SU = Super('Venom Barrage', G.TapHold, m => { m.damage = 30; m.poisonFrames = 300; m.poisonDmg = 2; m.lunge = 5; });
+  }),
+  Bug('Firefly', 'Blinding light from range', 0.9, 0, 1.1, b => {
+    b.maxHealth = 85; b.walkSpeed = 2.4; b.range = 1.7; b.wings = true;
+    Look(b, [0.2, 0.18, 0.16], [0.9, 0.45, 0.1], 3, 0.42, 0.36, 3);
+    b.SA = Special('Flash Bolt', G.QF, m => { m.damage = 8; Shot(m, 9, 0.3, 80, [1, 0.95, 0.4, 1]); });
+    b.SB = Special('Blinding Flash', G.Triangle, m => { m.damage = 6; m.slowFrames = 200; Box(m, 1.4, 1.3, 0.9); Frames(m, 8, 6, 22); });
+    b.SU = Super('Supernova', G.Spiral, m => { m.damage = 30; m.slowFrames = 240; Shot(m, 5, 1.0, 140, [1, 0.9, 0.3, 1]); });
+  }),
+  Bug('Scorpion', 'Grappler with a venom tail', 1.25, 1, 1.2, b => {
+    b.maxHealth = 115; b.walkSpeed = 2; b.range = 1.35;
+    Look(b, [0.55, 0.32, 0.12], [0.3, 0.12, 0.05], 3, 0.45, 0.4, 4);
+    b.SA = Special('Tail Spear', G.BackFwd, m => { m.damage = 10; m.poisonFrames = 120; Box(m, 2.8, 0.6, 1.0); Frames(m, 14, 4, 24); });
+    b.SB = Special('Pincer Crush', G.Circle, m => { m.damage = 18; m.unblockable = true; m.knockdown = true; Box(m, 1.1, 0.9); Frames(m, 6, 3, 30); });
+    b.SU = Super('Death Sting', G.Triangle, m => { m.damage = 34; m.poisonFrames = 300; m.poisonDmg = 2; m.lunge = 4; Frames(m, 14, 6, 32); });
   }),
 ];
 
@@ -835,10 +880,16 @@ const fight = {
 
 // ---------- Gestures (mirrors GestureLibrary.cs / GestureRecognizer.cs) ----------
 const SAMPLES = 32, MATCH_THRESHOLD = 0.24;
-const GESTURE_NAMES = ['', 'Quarter circle forward', 'Quarter circle back', 'Half circle', 'Circle', 'X', 'T', 'V', 'Z', 'Star'];
+const GESTURE_NAMES = ['', 'Quarter circle forward', 'Quarter circle back', 'Half circle', 'Circle', 'X', 'T', 'V', 'Z', 'Star',
+  'Uppercut motion', 'Back, forward', 'Down, up', 'Zigzag', 'Spiral', 'Triangle', 'Square',
+  'Charge forward', 'Charge up', 'Rapid taps', 'Drumroll', 'Tap, tap, hold'];
 const GESTURE_HINTS = ['', 'Down, then curve to the right', 'Down, then curve to the left', 'Left to right, over the top',
   'Full loop from the top', 'Diagonal, up the side, diagonal back', 'Across the top, back to the middle, down',
-  'Down to the point, back up', 'Across, diagonal, across', 'Five-point star in one stroke'];
+  'Down to the point, back up', 'Across, diagonal, across', 'Five-point star in one stroke',
+  'Forward, down, then down-forward', 'Swipe back, then all the way forward', 'Swipe down, then all the way up',
+  'Down-up-down-up, like a W', 'Spiral inward from the top, clockwise', 'Three corners, start anywhere', 'Four corners, start anywhere',
+  'Hold still for a moment, then flick forward', 'Hold still for a moment, then flick up',
+  'Tap 4 times fast', 'Tap left, right, left, right', 'Tap twice, then press and hold'];
 function arc(from, to, n) {
   const r = [];
   for (let i = 0; i < n; i++) { const a = lerp(from, to, i / (n - 1)) * Math.PI / 180; r.push([Math.cos(a) * 0.5, Math.sin(a) * 0.5]); }
@@ -855,6 +906,17 @@ KEYPOINTS[G.Tee] = [[-0.5, 0.5], [0.5, 0.5], [0, 0.5], [0, -0.5]];
 KEYPOINTS[G.Vee] = [[-0.5, 0.5], [0, -0.5], [0.5, 0.5]];
 KEYPOINTS[G.Zed] = [[-0.5, 0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, -0.5]];
 KEYPOINTS[G.Star] = Array.from({ length: 6 }, (_, i) => { const a = (90 - i * 144) * Math.PI / 180; return [Math.cos(a) * 0.5, Math.sin(a) * 0.5]; });
+KEYPOINTS[G.DP] = [[-0.5, 0.5], [0, 0.5], [0, -0.05], [0.5, -0.5]];
+KEYPOINTS[G.BackFwd] = [[0, 0], [-0.5, 0], [0.5, 0]];
+KEYPOINTS[G.DownUp] = [[0, 0], [0, -0.5], [0, 0.5]];
+KEYPOINTS[G.Zig] = [[-0.5, 0.5], [-0.25, -0.5], [0, 0.5], [0.25, -0.5], [0.5, 0.5]];
+KEYPOINTS[G.Spiral] = Array.from({ length: 25 }, (_, i) => { const k = i / 24, a = (90 - k * 540) * Math.PI / 180, r = lerp(0.5, 0.1, k); return [Math.cos(a) * r, Math.sin(a) * r]; });
+KEYPOINTS[G.Triangle] = [[0, 0.5], [0.5, -0.5], [-0.5, -0.5], [0, 0.5]];
+KEYPOINTS[G.Square] = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [-0.5, 0.5]];
+// Charge guides are drawn but never template-matched: they're detected by hold time + direction.
+KEYPOINTS[G.Charge] = [[-0.5, 0], [0.5, 0]];
+KEYPOINTS[G.ChargeUp] = [[0, -0.5], [0, 0.5]];
+KEYPOINTS[G.Mash] = []; KEYPOINTS[G.Drum] = []; KEYPOINTS[G.TapHold] = [];
 
 function dist2(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
 function resample(src, count) {
@@ -883,7 +945,7 @@ function normalize(pts) {
   for (const p of pts) { p[0] = (p[0] - cx) * s; p[1] = (p[1] - cy) * s; }
   return pts;
 }
-const TEMPLATES = KEYPOINTS.map(k => k.length >= 2 ? normalize(resample(k, SAMPLES)) : null);
+const TEMPLATES = KEYPOINTS.map((k, s) => k.length >= 2 && !CHARGE_SHAPES.has(s) ? normalize(resample(k, SAMPLES)) : null);
 function pathDistance(cand, tmpl, shift, reversed) {
   let total = 0;
   for (let i = 0; i < SAMPLES; i++) { let j = (i + shift) % SAMPLES; if (reversed) j = SAMPLES - 1 - j; total += dist2(cand[i], tmpl[j]); }
@@ -896,13 +958,30 @@ function recognize(points, shapes) {
   for (const s of shapes) {
     if (!s || !TEMPLATES[s]) continue;
     let d = pathDistance(cand, TEMPLATES[s], 0, false);
-    if (s === G.Circle) {
-      // A loop can start anywhere and go either way round.
+    if (CLOSED_SHAPES.has(s)) {
+      // A closed shape can start anywhere and go either way round.
       for (let sh = 0; sh < SAMPLES; sh += 4) { d = Math.min(d, pathDistance(cand, TEMPLATES[s], sh, false), pathDistance(cand, TEMPLATES[s], sh, true)); }
     }
     if (d < score) { score = d; best = s; }
   }
   return { shape: score <= MATCH_THRESHOLD ? best : G.None, score };
+}
+// A charge input: held still before moving, then a mostly straight flick (points are y-up).
+const CHARGE_SECS = 0.35, HOLD_SECS = 0.4, TAP_GAP = 0.5;
+function chargeShape(points) {
+  const a = points[0], b = points[points.length - 1], dx = b[0] - a[0], dy = b[1] - a[1];
+  if (dx > 0 && Math.abs(dx) > 2 * Math.abs(dy)) return G.Charge;
+  if (dy > 0 && Math.abs(dy) > 2 * Math.abs(dx)) return G.ChargeUp;
+  return G.None;
+}
+// Tap sequences. taps: [{ side: 'L'|'R', hold: bool }], newest last.
+function matchTaps(taps, shapes) {
+  const last = n => taps.length >= n ? taps.slice(-n) : null;
+  const t3 = last(3), t4 = last(4);
+  if (shapes.includes(G.TapHold) && t3 && !t3[0].hold && !t3[1].hold && t3[2].hold) return G.TapHold;
+  if (shapes.includes(G.Drum) && t4 && t4.every((x, i) => !x.hold && x.side === (i % 2 ? 'R' : 'L'))) return G.Drum;
+  if (shapes.includes(G.Mash) && t4 && t4.every(x => !x.hold)) return G.Mash;
+  return G.None;
 }
 
 // ---------- Effects ----------
@@ -1322,6 +1401,12 @@ function drawBug(ctx, f, time, opts) {
       ctx.fillStyle = rgba([0.12, 0.1, 0.08], T); ctx.fill();
     }
     blob(ctx, c[0], c[1], F.abd[0] / 2, F.abd[1] / 2, rot, colAbd, T);
+    if (F.abdGlow && !opts.silhouette && !opts.ghost) {
+      // Firefly lantern: a pulsing glow around the abdomen.
+      const k = 0.6 + 0.4 * Math.sin(time * 4), R = F.abd[0] * 0.95, g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], R);
+      g.addColorStop(0, rgba(F.abdGlow, null, 0.85 * k)); g.addColorStop(1, rgba(F.abdGlow, null, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, Math.PI * 2); ctx.fill();
+    }
     if (F.stripes) {
       ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(r);
       ctx.beginPath(); ctx.ellipse(0, 0, F.abd[0] / 2, F.abd[1] / 2, 0, 0, Math.PI * 2); ctx.clip();
@@ -1342,6 +1427,16 @@ function drawBug(ctx, f, time, opts) {
       ctx.beginPath(); ctx.moveTo(-0.08, 0.07); ctx.lineTo(0.08, 0.07); ctx.lineTo(0, 0); ctx.lineTo(0.08, -0.07); ctx.lineTo(-0.08, -0.07); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
+  }
+
+  if (F.tail) {
+    // Scorpion tail: segments arcing from the hip up over the back, stinger aimed forward and down.
+    const seg = [];
+    const N = 9;
+    for (let k = 0; k <= N; k++) { const a = lerp(235, 80, k / N) * DEG; seg.push(at(-0.3 + 0.42 * Math.cos(a), 0.42 + 0.42 * Math.sin(a))); }
+    seg.forEach((p, k) => blob(ctx, p[0], p[1], 0.13 - k * 0.006, 0.1 - k * 0.005, -P.lean + 90 - lerp(235, 80, k / N), k % 2 ? d.body : mix(d.body, d.accent, 0.35), T));
+    const e = seg[N], dir = [fw[0] * 0.8 - up[0] * 0.6, fw[1] * 0.8 - up[1] * 0.6];
+    spike(ctx, e, dir, 0.22, 0.05, F.stingColor || d.accent, T);
   }
 
   drawLeg(true);
@@ -1838,6 +1933,16 @@ const input = {
     }
   },
   flashFeedback(text, color) { this.feedback = text; this.feedbackColor = color; this.feedbackUntil = now() + 0.9; },
+  taps: [], tapRings: [], downAt: 0, movedAt: 0,
+  tapped(side, hold, shapes, at) {
+    const t = now();
+    if (this.taps.length && this.downAt - this.taps[this.taps.length - 1].end > TAP_GAP) this.taps = [];
+    this.taps.push({ side, hold, end: t });
+    if (this.taps.length > 6) this.taps.shift();
+    this.tapRings.push({ x: at[0], y: at[1], t, hold });
+    const hit = matchTaps(this.taps, shapes);
+    if (hit) { this.taps = []; this.traced(hit); }
+  },
 };
 cardEls.forEach((el, i) => el.addEventListener('pointerdown', e => { e.preventDefault(); input.select(i); }));
 document.querySelectorAll('.btn[data-cmd]').forEach(el => {
@@ -1858,12 +1963,13 @@ zoneCanvas.addEventListener('pointerdown', e => {
   e.preventDefault(); sfx.init();
   if (input.strokePointer !== null) return;
   input.strokePointer = e.pointerId; try { zoneCanvas.setPointerCapture(e.pointerId); } catch (_) {}
-  input.stroke = [zonePoint(e)]; input.trailUntil = 0;
+  input.stroke = [zonePoint(e)]; input.trailUntil = 0; input.downAt = now(); input.movedAt = 0;
 });
 zoneCanvas.addEventListener('pointermove', e => {
   if (e.pointerId !== input.strokePointer) return;
   const p = zonePoint(e), last = input.stroke[input.stroke.length - 1];
   if (dist2(p, last) < Math.max(5, input.zw * 0.023)) return;
+  if (!input.movedAt) input.movedAt = now();
   if (input.stroke.length < 200) input.stroke.push(p);
 });
 function endStroke(e) {
@@ -1872,8 +1978,18 @@ function endStroke(e) {
   const pts = input.stroke;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of pts) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
-  if (pts.length < 4 || Math.max(maxX - minX, maxY - minY) < Math.max(28, input.zw * 0.11)) return;
-  const res = recognize(pts, input.moves.map(m => m ? m.gesture : G.None));
+  const shapes = input.moves.map(m => m ? m.gesture : G.None);
+  // Small movement = a tap (or a hold, if long). Feeds the tap-sequence matcher.
+  if (pts.length < 4 || Math.max(maxX - minX, maxY - minY) < Math.max(28, input.zw * 0.11)) {
+    input.tapped(pts[0][0] < 0 ? 'L' : 'R', now() - input.downAt >= HOLD_SECS, shapes, pts[0]);
+    return;
+  }
+  input.taps = [];
+  if ((input.movedAt || now()) - input.downAt >= CHARGE_SECS) {
+    const c = chargeShape(pts);
+    if (c && shapes.includes(c)) { input.traced(c); return; }
+  }
+  const res = recognize(pts, shapes.filter(s => !CHARGE_SHAPES.has(s) && !TAP_SHAPES.has(s)));
   input.traced(res.shape);
 }
 zoneCanvas.addEventListener('pointerup', endStroke);
@@ -1905,12 +2021,26 @@ function renderZone() {
       ctx.font = `${Math.round(r * 1.15)}px ${FONT_D}`; ctx.fillStyle = '#26180a'; ctx.fillText(String(n + 1), x, y + 1);
       n++;
     }
+    if (CHARGE_SHAPES.has(shape)) {
+      // Pulsing ring on the start point: hold here first.
+      const x = ccx + keys[0][0] * size, y = ccy - keys[0][1] * size, pulse = 0.5 + 0.5 * Math.sin(now() * 6);
+      ctx.beginPath(); ctx.arc(x, y, Math.max(14, 24 * k) + pulse * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(242,179,61,${0.4 + 0.5 * pulse})`; ctx.lineWidth = 3; ctx.stroke();
+      ctx.font = `${Math.round(Math.max(11, 14 * k))}px ${FONT_D}`; ctx.fillStyle = '#f2b33d'; ctx.fillText('HOLD', x, y - Math.max(24, 36 * k));
+    }
+  } else if (TAP_SHAPES.has(shape)) drawTapGuide(ctx, shape, cx, cy - 8, w, h, k);
+  // Rings where the zone was tapped.
+  for (let i = input.tapRings.length - 1; i >= 0; i--) {
+    const r = input.tapRings[i], a = (now() - r.t) / 0.3;
+    if (a > 1) { input.tapRings.splice(i, 1); continue; }
+    ctx.beginPath(); ctx.arc(cx + r.x, cy - r.y, 12 + a * 22, 0, Math.PI * 2);
+    ctx.strokeStyle = r.hold ? `rgba(225,163,255,${1 - a})` : `rgba(140,255,190,${1 - a})`; ctx.lineWidth = 4; ctx.stroke();
   }
   // Hint and feedback.
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.font = `500 ${Math.round(clamp(13 * k, 11, 15))}px ${FONT_U}`; ctx.fillStyle = 'rgba(239,232,214,0.6)';
   const ready = m && input.player && m.meterCost > 0 && input.player.meter >= m.meterCost;
-  const hint = keys.length >= 2 ? GESTURE_HINTS[shape] + (m && m.meterCost > 0 ? (ready ? ' · venom ready' : ' · needs full venom') : '') : 'Tap a move above to see its shape';
+  const hint = shape !== G.None ? GESTURE_HINTS[shape] + (m && m.meterCost > 0 ? (ready ? ' · venom ready' : ' · needs full venom') : '') : 'Tap a move above to see its shape';
   ctx.fillText(hint, cx, h - 6);
   const t = now();
   if (input.feedback && t < input.feedbackUntil) {
@@ -1927,6 +2057,22 @@ function renderZone() {
     pts.forEach((p, i) => { const x = cx + p[0], y = cy - p[1]; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
     ctx.stroke(); ctx.globalAlpha = 1;
   }
+}
+// Tap-sequence guide: numbered tap targets (Drumroll uses the left and right halves of the zone).
+function drawTapGuide(ctx, shape, cx, cy, w, h, k) {
+  const r = Math.max(18, 30 * k);
+  const spot = (x, label, sub) => {
+    ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(242,179,61,0.55)'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(242,179,61,0.95)'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#26180a';
+    ctx.font = `${Math.round(r * 0.75)}px ${FONT_D}`; ctx.fillText(label, x, cy + 1);
+    if (sub) { ctx.font = `${Math.round(Math.max(11, 13 * k))}px ${FONT_D}`; ctx.fillStyle = '#f2b33d'; ctx.fillText(sub, x, cy + r + 12); }
+  };
+  if (shape === G.Mash) spot(cx, '×4', 'TAP FAST');
+  else if (shape === G.Drum) {
+    ctx.strokeStyle = 'rgba(239,232,214,0.25)'; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, h - 26); ctx.stroke(); ctx.setLineDash([]);
+    spot(cx - w / 4, '1·3', 'LEFT'); spot(cx + w / 4, '2·4', 'RIGHT');
+  } else if (shape === G.TapHold) { spot(cx - r * 2.4, '1'); spot(cx, '2'); spot(cx + r * 2.4, '3', 'HOLD'); }
 }
 function updateCards() {
   if (!input.player) return;
@@ -1960,6 +2106,7 @@ const RARITY = {
 const BUG_META = {
   'Ant': ['rare', 0], 'Roach': ['rare', 0], 'Fly': ['rare', 0], 'Bee': ['super', 0], 'Beetle': ['super', 0], 'Termite': ['super', 0],
   'Millipede': ['epic', 0], 'Spider': ['epic', 24], 'Stink Bug': ['mythic', 48], 'Mantis': ['legendary', 80],
+  'Grasshopper': ['rare', 0], 'Pill Bug': ['super', 0], 'Hornet': ['epic', 36], 'Firefly': ['mythic', 64], 'Scorpion': ['legendary', 110],
 };
 const MAX_LV = 7, POWER_STEP = 0.06, BOX_WINS = 3;
 function today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
@@ -2112,7 +2259,7 @@ function showDetail() {
   const dmg = (b.PL.damage + b.PH.damage + b.KL.damage + b.KH.damage) / 4;
   const rows = [['HEALTH', b.maxHealth * p, STAT_MAX.hp, true], ['POWER', dmg * p, STAT_MAX.dmg, true], ['SPEED', b.walkSpeed, STAT_MAX.spd, false], ['REACH', b.range, STAT_MAX.reach, false]];
   $('dStats').innerHTML = rows.map(([n, v, m, up]) => `<div class="stat"><span>${n}</span><span class="bar"><i class="${up && lv > 1 ? 'up' : ''}" style="width:${Math.round(100 * v / m)}%"></i></span><span>${n === 'SPEED' || n === 'REACH' ? v.toFixed(1) : Math.round(v)}</span></div>`).join('');
-  $('dMoves').innerHTML = [b.SA, b.SB, b.SU].map((m, i) => `<div class="mv"><span>${m.name}<small>Trace: ${GESTURE_NAMES[m.gesture]}${m.unblockable ? ' · unblockable' : ''}${m.armored ? ' · armored' : ''}</small></span><span class="mvTag${i === 2 ? ' super' : ''}">${i === 2 ? 'SUPER' : 'SPECIAL'}</span></div>`).join('');
+  $('dMoves').innerHTML = [b.SA, b.SB, b.SU].map((m, i) => `<div class="mv"><span>${m.name}<small>${GESTURE_NAMES[m.gesture]}${m.unblockable ? ' · unblockable' : ''}${m.armored ? ' · armored' : ''}</small></span><span class="mvTag${i === 2 ? ' super' : ''}">${i === 2 ? 'SUPER' : 'SPECIAL'}</span></div>`).join('');
   const cost = Meta.upgradeCost(b), up = $('upgradeBtn'), sel = $('selectBtn');
   up.innerHTML = cost ? `UPGRADE <span class="ico">${ICONS.coin}</span>${cost}` : 'MAX LEVEL';
   up.disabled = !open || !cost || save.coins < cost;
@@ -2304,5 +2451,6 @@ fight.startMatch(ROSTER[0], ROSTER[3]); fight.stop(); hud.bannerText = '';
 input.bind(fight.player);
 if (DEMO_MODE) beginMatch(); else showHome();
 requestAnimationFrame(frame);
-window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Meta, save, showRoster, showDetail, showResult, openBoxModal, showHome, mode: () => mode, arcade: () => arcade };
+window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Meta, save, showRoster, showDetail, showResult, openBoxModal, showHome, mode: () => mode, arcade: () => arcade,
+  TEMPLATES, CHARGE_SHAPES, TAP_SHAPES, CLOSED_SHAPES, GESTURE_NAMES, resample, setChosen: b => { chosen = b; } };
 </script>
