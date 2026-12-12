@@ -9,6 +9,8 @@ A portrait-mode bug fighting game. `web/index.html` is the playable browser game
 - The phone build is a private claude.ai artifact: https://claude.ai/artifact/53LnS5DDUxWE7JXhk8RjAm. After pushing a change to `web/index.html`, republish it to that URL. Don't use GitHub Pages; it would need the repo to be public.
 
 ## Testing
+- After changing `web/index.html`, run `node tests/run.mjs`. It needs Node 22+ and Edge or Chrome, with no npm install. It runs every `tests/*.test.js` in a headless browser, each with a fresh save. Set `BF_BROWSER` if the browser isn't found.
+- New game logic gets a `tests/<name>.test.js`: a JS expression that runs inside the page and resolves to `{ ok: true }`, or throws. Copy the pattern from `tests/training.test.js`.
 - `web/index.html#demo` runs endless CPU vs CPU matches as a smoke test.
 - `window.BF` exposes the game's state (`fight`, `save`, `Meta`, `ROSTER`, `mode()`, `arcade()` and others). For scripted checks, call `fight.step()` to fast-forward the 60 Hz simulation without waiting for real time.
 - Saves live in `localStorage` under the key `bugfighter.save` (`v: 1`). New save fields must be optional with safe defaults so old saves keep loading.
