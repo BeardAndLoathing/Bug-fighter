@@ -220,6 +220,7 @@ button { font-family: var(--display); }
     <div class="sideR">
       <button class="sq purple" id="boxBtn"><span class="ico" data-ico="box"></span><span id="boxLabel">0/3</span><span class="dot" id="boxDot" hidden>1</span></button>
       <button class="sq blue" id="soundBtn"><span class="ico" data-ico="sound"></span><span id="soundLabel">SOUND</span></button>
+      <button class="sq green" id="arcadeBtn"><span class="ico" data-ico="crown"></span>ARCADE</button>
     </div>
     <div class="stageArea">
       <canvas id="homeBug" aria-label="Your fighter"></canvas>
@@ -2010,6 +2011,7 @@ const ICONS = {
   bug: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6" ry="7" fill="#ff4a3d" stroke="#0a0a12" stroke-width="2.2"/><circle cx="12" cy="6" r="3.5" fill="#2a1a1a" stroke="#0a0a12" stroke-width="2"/><path d="M6 11l-4-2M6 15H2M6 19l-3 2M18 11l4-2M18 15h4M18 19l3 2M10 3L8 1M14 3l2-2" stroke="#0a0a12" stroke-width="2" stroke-linecap="round"/><path d="M12 8v13" stroke="#0a0a12" stroke-width="1.6"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff" stroke="#0a0a12" stroke-width="2" stroke-linejoin="round"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
   target: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#0a0a12" stroke-width="2.2"/><circle cx="12" cy="12" r="6" fill="#ff4a5c" stroke="#0a0a12" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="#fff"/></svg>',
+  crown: '<svg viewBox="0 0 24 24"><path d="M3 18L2 7l6 4 4-7 4 7 6-4-1 11z" fill="#ffc914" stroke="#0a0a12" stroke-width="2.2" stroke-linejoin="round"/><rect x="3" y="18" width="18" height="3" rx="1" fill="#ffc914" stroke="#0a0a12" stroke-width="2"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff" stroke="#0a0a12" stroke-width="2" stroke-linejoin="round"/><path d="M16 9l5 6M21 9l-5 6" stroke="#ff4a5c" stroke-width="2.6" stroke-linecap="round"/></svg>',
 };
 function fillIcons(root) { (root || document).querySelectorAll('[data-ico]').forEach(el => { el.innerHTML = ICONS[el.dataset.ico]; }); }
@@ -2023,6 +2025,20 @@ let chosen = ROSTER.find(b => b.name === save.sel) || ROSTER[0];
 if (!Meta.unlocked(chosen)) chosen = ROSTER[0];
 let viewing = chosen, lastCpu = ROSTER[1], paused = false, resState = S.Victory;
 let mode = 'ranked'; // 'ranked' | 'training' | 'arcade'
+// Arcade: 6 fights in a row, getting harder, Mantis as the final boss. One loss ends the run.
+const ARCADE_LEN = 6, ARCADE_PRIZE = 300;
+let arcade = null;
+function startArcade() {
+  const pool = ROSTER.filter(b => b.name !== 'Mantis');
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  arcade = { ladder: [...pool.slice(0, ARCADE_LEN - 1), ROSTER.find(b => b.name === 'Mantis')], rung: 0, over: false };
+  mode = 'arcade'; beginMatch();
+}
+function arcadeStep(won) {
+  if (won) arcade.rung++; else arcade.over = true;
+  if (arcade.rung >= ARCADE_LEN) { arcade.over = true; save.coins += ARCADE_PRIZE; save.boxes++; }
+  save.arcadeBest = Math.max(save.arcadeBest || 0, arcade.rung); persist();
+}
 sfx.on = save.sound !== false;
 const fmt = n => n.toLocaleString('en-US');
 const menuOpen = () => MENU_SCREENS.some(s => !$(s).hidden);
@@ -2098,14 +2114,17 @@ function showDetail() {
 // CPU strength for the current mode.
 function cpuFor() {
   if (mode === 'training') return { cLv: Meta.lv(chosen), ai: 0 };
+  if (mode === 'arcade') return { cLv: clamp(Meta.lv(chosen) + Math.floor(arcade.rung / 2), 1, MAX_LV), ai: clamp(arcade.rung, 0, 4) };
   return { cLv: Meta.cpuLevel(chosen), ai: Meta.aiLevel(chosen) };
 }
 function beginMatch() {
   show(null); $('result').hidden = true;
-  lastCpu = ROSTER[Math.floor(Math.random() * ROSTER.length)];
+  lastCpu = mode === 'arcade' ? arcade.ladder[arcade.rung] : ROSTER[Math.floor(Math.random() * ROSTER.length)];
   $('vsPName').textContent = chosen.name.toUpperCase(); $('vsCName').textContent = lastCpu.name.toUpperCase();
   $('vsPLv').textContent = `YOU · LV ${Meta.lv(chosen)}`; $('vsCLv').textContent = mode === 'training' ? 'DUMMY' : `CPU · LV ${cpuFor().cLv}`;
-  $('vsTag').textContent = mode === 'training' ? 'Training · no clock, no rewards · press II to leave' : `${chosen.tagline} vs ${lastCpu.tagline.toLowerCase()}`;
+  $('vsTag').textContent = mode === 'training' ? 'Training · no clock, no rewards · press II to leave'
+    : mode === 'arcade' ? (arcade.rung === ARCADE_LEN - 1 ? 'ARCADE · FINAL BOSS' : `ARCADE · FIGHT ${arcade.rung + 1} OF ${ARCADE_LEN}`)
+    : `${chosen.tagline} vs ${lastCpu.tagline.toLowerCase()}`;
   vsEl.hidden = false; sfx.init(); sfx.fight();
   clearTimeout(vsTimer); vsTimer = setTimeout(startFromVs, DEMO_MODE ? 300 : 1900);
 }
@@ -2128,6 +2147,7 @@ fight.onMatchEnd = won => {
   pauseBtn.hidden = true;
   if (DEMO_MODE) { setTimeout(() => { chosen = ROSTER[Math.floor(Math.random() * ROSTER.length)]; beginMatch(); }, 1500); return; }
   const r = Meta.matchResult(chosen, won, fight.perfects);
+  if (mode === 'arcade') arcadeStep(won);
   setTimeout(() => showResult(won, r), 400);
 };
 function showResult(won, r) {
@@ -2147,6 +2167,13 @@ function showResult(won, r) {
   if (r.unlocked.length) notes.push(`NEW FIGHTER: ${r.unlocked.map(b => b.name.toUpperCase()).join(', ')}!`);
   if (r.levelUps) notes.push(`LEVEL UP! +${100 * r.levelUps} COINS`);
   if (!notes.length && fight.perfects) notes.push('PERFECT ROUND BONUS!');
+  if (mode === 'arcade') {
+    const a = arcade, nextName = !a.over && a.ladder[a.rung].name.toUpperCase();
+    notes.unshift(a.rung >= ARCADE_LEN ? `ARCADE CLEARED! +${ARCADE_PRIZE} COINS + BUG BOX`
+      : a.over ? `RUN OVER · ${a.rung}/${ARCADE_LEN} CLEARED · BEST ${save.arcadeBest}`
+      : `NEXT: ${nextName}${a.rung === ARCADE_LEN - 1 ? ' (BOSS)' : ''}`);
+  }
+  $('againBtn').textContent = mode !== 'arcade' ? 'FIGHT AGAIN' : (arcade.over ? 'NEW RUN' : 'NEXT FIGHT');
   $('resNote').textContent = notes.join(' · ');
   if (won) { sfx.ok(); setTimeout(() => sfx.ok(), 250); } else sfx.bad();
 }
@@ -2184,7 +2211,8 @@ $('upgradeBtn').addEventListener('click', () => {
 });
 $('selectBtn').addEventListener('click', () => { if (!Meta.unlocked(viewing)) return; chosen = viewing; save.sel = chosen.name; persist(); showHome(); });
 $('homeBtn').addEventListener('click', showHome);
-$('againBtn').addEventListener('click', () => { sfx.init(); beginMatch(); });
+$('againBtn').addEventListener('click', () => { sfx.init(); if (mode === 'arcade' && arcade.over) startArcade(); else beginMatch(); });
+$('arcadeBtn').addEventListener('click', () => { sfx.init(); startArcade(); });
 pauseBtn.addEventListener('click', () => setPaused(true));
 $('resumeBtn').addEventListener('click', () => setPaused(false));
 $('quitBtn').addEventListener('click', () => { setPaused(false); showHome(); });
@@ -2252,5 +2280,5 @@ fight.startMatch(ROSTER[0], ROSTER[3]); fight.stop(); hud.bannerText = '';
 input.bind(fight.player);
 if (DEMO_MODE) beginMatch(); else showHome();
 requestAnimationFrame(frame);
-window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Meta, save, showRoster, showDetail, showResult, openBoxModal, showHome, mode: () => mode };
+window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Meta, save, showRoster, showDetail, showResult, openBoxModal, showHome, mode: () => mode, arcade: () => arcade };
 </script>
