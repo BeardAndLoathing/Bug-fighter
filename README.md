@@ -12,11 +12,14 @@ gesture recognizer as the C# code. Open `web/index.html` in a browser.
   trophy unlocks (Spider 24, Stink Bug 48, Mantis 80), player XP and levels, coins, fighter upgrades to level 7
   (+6% health and damage per level), a Bug Box every 3 wins and a daily reward. The CPU's level and AI scale with your trophies.
 - Screens: home lobby, fighter gallery, fighter details with stats and moves, VS intro, results with rewards, box opening.
-- TRAIN (home, left): a dummy that never attacks or goes down, no clock, full super meter, no rewards. The HUD shows
-  the last move's startup/active/recovery frames and base damage. Leave with pause > Quit.
+- TRAIN (home, left): no clock, nobody gets KO'd, no rewards. Buttons at the top switch METER between FULL and
+  CHARGE (charges normally), and DUMMY between STAND (still), MOVE (walks, no attacks) and ATTACK (fights back). Both
+  choices are saved. The HUD shows the last move's startup/active/recovery frames and base damage. Leave with pause > Quit.
 - ARCADE (home, right): 6 fights in a row against shuffled opponents, ending with Mantis as the boss. The CPU's AI goes
   from level 0 up to 4 and its level climbs every 2 fights. One loss ends the run. Clearing it pays 300 coins and a Bug Box;
   the best run is saved as `arcadeBest`. Normal trophies and XP still apply to each fight.
+
+Plans for a free-to-play and a paid version (not built yet): see `docs/MONETIZATION.md`.
 
 ## Setup (about 5 minutes)
 1. Create a project in Unity 6 (or 2022.3 LTS) with the **Universal 2D** template.

@@ -35,6 +35,8 @@ button { font-family: var(--display); }
   position: absolute; left: 50%; transform: translateX(-50%); top: 58px; width: 44px; height: 30px; border-radius: 9px;
   border: 3px solid var(--ink); background: #26355f; color: #fff; font: 400 15px var(--display); cursor: pointer; box-shadow: 0 3px 0 var(--ink);
 }
+#trainBar { position: absolute; left: 0; right: 0; top: 96px; display: flex; justify-content: center; gap: 8px; }
+.tb { height: 30px; padding: 0 10px; border-radius: 9px; border: 3px solid var(--ink); background: #26355f; color: #fff; font: 400 14px var(--display); cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
 #pad {
   flex: 42 1 0; min-height: 0; display: grid; grid-template-columns: 57fr 40fr; gap: 8px;
   padding-block: 8px; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px));
@@ -186,6 +188,7 @@ button { font-family: var(--display); }
   <div id="arena">
     <canvas id="fight" aria-label="Fight arena"></canvas>
     <button id="pauseBtn" aria-label="Pause" hidden>II</button>
+    <div id="trainBar" hidden><button class="tb" id="tbMeter"></button><button class="tb" id="tbDummy"></button></div>
   </div>
   <div id="pad">
     <div id="left">
@@ -563,6 +566,7 @@ class Fighter {
     }
   }
   desiredWalk() {
+    if (this.noWalk) return 0;
     const d = this.distance, p = this.data.range;
     if (d > p + 0.08) return 1;
     if (d < p - 0.3) return -1;
@@ -656,7 +660,7 @@ const fight = {
   startMatch(pBug, cBug, opts) {
     opts = opts || {};
     this.projectiles.length = 0; this.perfects = 0;
-    this.dummy = !!opts.dummy; this.lastMove = null;
+    this.dummy = opts.dummy || null; this.lastMove = null; // dummy: training options { meter, act } or null
     this.player = new Fighter(pBug, true, opts.pLv); this.cpu = new Fighter(cBug, false, opts.cLv);
     this.player.opp = this.cpu; this.cpu.opp = this.player;
     this.player.onMoveStart = this.cpu.onMoveStart = (f, m) => this.moveStarted(f, m);
@@ -709,8 +713,13 @@ const fight = {
   tickFight() {
     if (this.freeze > 0) { this.freeze--; if (this.freeze === 0) this.freezeBy = null; return; }
     if (this.hitstop > 0) { this.hitstop--; return; }
-    if (this.dummy) { this.framesLeft = ROUND_SECONDS * 60 + 1; this.player.meter = MAX_METER; } // training: no clock, super always ready
-    else this.ai.tick();
+    if (this.dummy) { // training: no clock; options are read live so they can change mid-match
+      const d = this.dummy;
+      this.framesLeft = ROUND_SECONDS * 60 + 1;
+      if (d.meter === 'full') this.player.meter = MAX_METER;
+      this.cpu.noWalk = d.act === 'stand';
+      if (d.act === 'attack') this.ai.tick(); else this.cpu.setBlock(false);
+    } else this.ai.tick();
     if (this.playerAI) this.playerAI.tick();
     this.player.tick(this); this.cpu.tick(this);
     this.resolvePush();
@@ -1631,7 +1640,6 @@ function drawHud(ctx, dt) {
   drawMeter(ctx, c, W - pad - W * 0.4, H - 20, W * 0.4, true);
   // Training: frame data of the player's last move (startup / active / recovery, base damage).
   if (fight.dummy) {
-    outlined(ctx, 'TRAINING', W / 2, top + 88, 16, '#ffe14d', 4, 'center');
     const m = fight.lastMove;
     if (m) outlined(ctx, `${m.name.toUpperCase()} · ${m.startup}/${m.active}/${m.recovery}F · ${m.damage} DMG`, W / 2, H - 42, 14, '#fff', 3.5, 'center');
   }
@@ -1955,7 +1963,7 @@ const BUG_META = {
 };
 const MAX_LV = 7, POWER_STEP = 0.06, BOX_WINS = 3;
 function today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
-function freshSave() { return { v: 1, coins: 150, xp: 0, level: 1, trophies: {}, lv: {}, sel: 'Ant', daily: '', box: 0, boxes: 0, wins: 0, sound: true }; }
+function freshSave() { return { v: 1, coins: 150, xp: 0, level: 1, trophies: {}, lv: {}, sel: 'Ant', daily: '', box: 0, boxes: 0, wins: 0, sound: true, train: { meter: 'full', act: 'stand' } }; }
 function loadSave() {
   const d = freshSave();
   try {
@@ -2053,7 +2061,7 @@ function tween(el, from, to, ms) {
 function setRarity(el, b) { const [label, col] = Meta.rarity(b); el.textContent = label; el.style.background = col; }
 
 function showHome() {
-  fight.stop(); pauseBtn.hidden = true; paused = false; pauseEl.hidden = true; vsEl.hidden = true;
+  fight.stop(); pauseBtn.hidden = true; $('trainBar').hidden = true; paused = false; pauseEl.hidden = true; vsEl.hidden = true;
   show('home'); refreshHome();
 }
 function refreshHome() {
@@ -2113,7 +2121,7 @@ function showDetail() {
 }
 // CPU strength for the current mode.
 function cpuFor() {
-  if (mode === 'training') return { cLv: Meta.lv(chosen), ai: 0 };
+  if (mode === 'training') return { cLv: Meta.lv(chosen), ai: 1 };
   if (mode === 'arcade') return { cLv: clamp(Meta.lv(chosen) + Math.floor(arcade.rung / 2), 1, MAX_LV), ai: clamp(arcade.rung, 0, 4) };
   return { cLv: Meta.cpuLevel(chosen), ai: Meta.aiLevel(chosen) };
 }
@@ -2133,8 +2141,9 @@ function startFromVs() {
   if (vsEl.hidden) return;
   clearTimeout(vsTimer); vsEl.hidden = true;
   const o = cpuFor();
-  fight.startMatch(chosen, lastCpu, { pLv: Meta.lv(chosen), cLv: o.cLv, ai: o.ai, dummy: mode === 'training' });
+  fight.startMatch(chosen, lastCpu, { pLv: Meta.lv(chosen), cLv: o.cLv, ai: o.ai, dummy: mode === 'training' ? save.train : null });
   input.bind(fight.player);
+  $('trainBar').hidden = mode !== 'training'; refreshTrainBar();
   pauseBtn.hidden = false;
 }
 vsEl.addEventListener('click', startFromVs);
@@ -2194,6 +2203,21 @@ $('crate').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key ===
 $('boxCollect').addEventListener('click', () => { $('boxModal').hidden = true; refreshHome(); if (save.boxes > 0) openBoxModal(); });
 $('playBtn').addEventListener('click', () => { sfx.init(); mode = 'ranked'; beginMatch(); });
 $('trainBtn').addEventListener('click', () => { sfx.init(); mode = 'training'; beginMatch(); });
+// Training options, saved so they stick between sessions. Read live by the fight loop.
+const DUMMY_ACTS = ['stand', 'move', 'attack'];
+function refreshTrainBar() {
+  $('tbMeter').textContent = `METER: ${save.train.meter === 'full' ? 'FULL' : 'CHARGE'}`;
+  $('tbDummy').textContent = `DUMMY: ${save.train.act.toUpperCase()}`;
+}
+$('tbMeter').addEventListener('click', e => {
+  save.train.meter = save.train.meter === 'full' ? 'charge' : 'full';
+  if (save.train.meter === 'charge' && fight.player) fight.player.meter = 0;
+  persist(); refreshTrainBar(); e.currentTarget.blur();
+});
+$('tbDummy').addEventListener('click', e => {
+  save.train.act = DUMMY_ACTS[(DUMMY_ACTS.indexOf(save.train.act) + 1) % DUMMY_ACTS.length];
+  persist(); refreshTrainBar(); e.currentTarget.blur(); // blur so Space (block) doesn't re-press it
+});
 $('rosterBtn').addEventListener('click', () => { sfx.init(); showRoster(); });
 $('rosterBack').addEventListener('click', showHome);
 $('detailBack').addEventListener('click', showRoster);
