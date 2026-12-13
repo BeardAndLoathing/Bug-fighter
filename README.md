@@ -29,6 +29,12 @@ ahead of it: 15 bugs and the new input types below exist only in the browser ver
   from level 0 up to 4 and its level climbs every 2 fights. One loss ends the run. Clearing it pays 300 coins and a Bug Box;
   the best run is saved as `arcadeBest`. Normal trophies and XP still apply to each fight.
 
+Cloud save: when played through the private claude.ai link, the save syncs to the player's claude.ai account
+(private storage only that account can read), so progress carries between phone and PC. A browser that has
+synced before takes the newest save; a browser that never has takes whichever save has more progress, so a fresh
+tutorial on a new phone never wipes real progress. Opened as a local file, it saves on the device only. This is a
+stand-in: before release it gets replaced by a real backend with accounts (see `cloud` in `web/index.html`).
+
 Plans for a free-to-play and a paid version (not built yet): see `docs/MONETIZATION.md`.
 
 ## Setup (about 5 minutes)

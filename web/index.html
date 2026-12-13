@@ -118,6 +118,7 @@ button { font-family: var(--display); }
 .meta { display: flex; gap: 8px; align-items: center; font: 400 17px var(--display); }
 .lvTag { background: linear-gradient(#ffdf4d, #ffae00); color: #3a2200; border: 2px solid var(--ink); border-radius: 7px; padding: 1px 8px; text-shadow: none; font: 400 15px var(--display); }
 #playBtn { width: 100%; font-size: 36px; padding: 16px; margin-top: 10px; }
+#cloudTag { text-align: center; font: 600 13px var(--ui); color: var(--mute); text-shadow: none; margin-top: 6px; }
 .head { display: flex; align-items: center; gap: 10px; }
 .back { width: 48px; height: 44px; padding: 0; font-size: 26px; }
 .title { font: 400 30px var(--display); flex: 1; min-width: 0; }
@@ -241,6 +242,7 @@ button { font-family: var(--display); }
       </div>
     </div>
     <button class="gbtn" id="playBtn">FIGHT!</button>
+    <div id="cloudTag">Saved on this device</div>
   </section>
 
   <section id="roster" class="overlay" hidden>
@@ -2132,7 +2134,71 @@ function loadSave() {
 const save = loadSave();
 // Players who already have progress from before the tutorial existed don't get it forced on them.
 if (save.tutorialDone === undefined) save.tutorialDone = save.wins > 0 || Object.keys(save.trophies).length > 0;
-function persist() { try { localStorage.setItem('bugfighter.save', JSON.stringify(save)); } catch (e) {} }
+// ---------- Cloud save ----------
+// shortcut: keeps the save in this claude.ai artifact's private per-account store, so it only syncs when the game is
+// played through the claude.ai link. Before release, replace this object with a real backend with accounts
+// (Firebase/Supabase); the rest of the game only calls cloud.init() and cloud.queue(). See docs/MONETIZATION.md.
+const CLOUD_MARK = 'bugfighter.cloud'; // which account this browser's save last synced with (local only, never uploaded)
+const CLOUD_LABELS = { local: 'Saved on this device', connecting: 'Connecting to cloud save…', saving: 'Saving to cloud…',
+  saved: '☁ Cloud save on', error: 'Cloud save unavailable · saved on this device' };
+const progressScore = s => (s.level || 1) * 1000 + (s.xp || 0) + Object.values(s.trophies || {}).reduce((a, b) => a + b, 0);
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('timeout')), ms))]);
+const cloud = {
+  ref: null, uid: null, status: 'local', writing: false, dirty: false, timer: 0,
+  setStatus(s) { this.status = s; const el = document.getElementById('cloudTag'); if (el) el.textContent = CLOUD_LABELS[s]; },
+  async init(api) {
+    api = api || window.claude;
+    if (!api || !api.use) { this.setStatus('local'); return; } // opened as a local file or on another host
+    this.setStatus('connecting');
+    try {
+      const [db, user] = await Promise.all([api.use('db'), api.use('user')]);
+      const uid = user ? await user.id() : null;
+      if (!db || !uid) { this.setStatus('local'); return; } // signed out, or no per-account storage here
+      this.uid = uid; this.ref = db.doc(`data/users/${uid}/save`);
+      await this.pull();
+    } catch (e) { this.setStatus('error'); }
+  },
+  // Decide between this device's save and the cloud copy. A browser that has synced with this account before
+  // takes whichever was saved last. A browser that never has (a new phone, or a save from before cloud saves)
+  // takes whichever has more progress, so a fresh tutorial save never wipes real progress.
+  async pull() {
+    if (!this.ref) return;
+    const snap = await withTimeout(this.ref.get(), 10000);
+    const remote = snap.exists && snap.data().save && snap.data().save.v === 1 ? snap.data().save : null;
+    let mark = null; try { mark = localStorage.getItem(CLOUD_MARK); } catch (e) {}
+    const takeRemote = !!remote && (mark === this.uid ? (remote.updatedAt || 0) > (save.updatedAt || 0) : progressScore(remote) >= progressScore(save));
+    try { localStorage.setItem(CLOUD_MARK, this.uid); } catch (e) {}
+    if (takeRemote) { this.apply(remote); this.setStatus('saved'); }
+    else if (!remote || JSON.stringify(remote) !== JSON.stringify(save)) await this.push();
+    else this.setStatus('saved');
+  },
+  apply(remote) {
+    for (const k of Object.keys(save)) delete save[k];
+    Object.assign(save, freshSave(), JSON.parse(JSON.stringify(remote))); // deep copy: snapshot data is frozen
+    try { localStorage.setItem('bugfighter.save', JSON.stringify(save)); } catch (e) {}
+    onCloudLoaded();
+  },
+  queue() { if (!this.ref) return; clearTimeout(this.timer); this.setStatus('saving'); this.timer = setTimeout(() => { this.timer = 0; this.push(); }, 1500); },
+  async push() { // one write at a time; changes made meanwhile go out right after
+    if (!this.ref) return;
+    if (this.writing) { this.dirty = true; return; }
+    this.writing = true; this.setStatus('saving');
+    try { await this.ref.set({ save: JSON.parse(JSON.stringify(save)), updatedAt: save.updatedAt || Date.now() }); this.setStatus('saved'); }
+    catch (e) { this.setStatus('error'); }
+    this.writing = false;
+    if (this.dirty) { this.dirty = false; await this.push(); }
+  },
+};
+document.addEventListener('visibilitychange', () => {
+  if (!cloud.ref) return;
+  if (document.hidden) { if (cloud.timer) { clearTimeout(cloud.timer); cloud.timer = 0; cloud.push(); } } // flush before the app is backgrounded
+  else if (!cloud.writing) cloud.pull().catch(() => cloud.setStatus('error')); // pick up progress made on another device
+});
+function persist() {
+  save.updatedAt = Date.now();
+  try { localStorage.setItem('bugfighter.save', JSON.stringify(save)); } catch (e) {}
+  cloud.queue();
+}
 
 const Meta = {
   trophies: b => save.trophies[b.name] || 0,
@@ -2229,6 +2295,15 @@ function showHome() {
   fight.stop(); fight.onEvent = null; pauseBtn.hidden = true; $('trainBar').hidden = true; $('tutBar').hidden = true; tutCoach([]);
   if (mode === 'tutorial') mode = 'ranked'; paused = false; pauseEl.hidden = true; vsEl.hidden = true;
   show('home'); refreshHome();
+}
+// The cloud copy replaced this device's save: re-read everything derived from it.
+function onCloudLoaded() {
+  chosen = ROSTER.find(b => b.name === save.sel) || ROSTER[0];
+  if (!Meta.unlocked(chosen)) chosen = ROSTER[0];
+  viewing = chosen; sfx.on = save.sound !== false;
+  if (mode === 'tutorial' && save.tutorialDone) showHome();
+  else if (!$('home').hidden) refreshHome();
+  toast('Cloud save loaded');
 }
 function refreshHome() {
   $('hLevel').textContent = save.level;
@@ -2503,7 +2578,8 @@ fillIcons();
 fight.startMatch(ROSTER[0], ROSTER[3]); fight.stop(); hud.bannerText = '';
 input.bind(fight.player);
 if (DEMO_MODE) beginMatch(); else if (!save.tutorialDone) startTutorial(); else showHome();
+if (!DEMO_MODE) cloud.init();
 requestAnimationFrame(frame);
 window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Meta, save, showRoster, showDetail, showResult, openBoxModal, showHome, mode: () => mode, arcade: () => arcade,
-  tut: () => tut, startTutorial, TEMPLATES, CHARGE_SHAPES, TAP_SHAPES, CLOSED_SHAPES, GESTURE_NAMES, resample, setChosen: b => { chosen = b; } };
+  tut: () => tut, startTutorial, cloud, progressScore, TEMPLATES, CHARGE_SHAPES, TAP_SHAPES, CLOSED_SHAPES, GESTURE_NAMES, resample, setChosen: b => { chosen = b; } };
 </script>

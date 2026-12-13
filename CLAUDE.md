@@ -6,7 +6,7 @@ A portrait-mode bug fighting game. `web/index.html` is the playable browser game
 - This private GitHub repo (`BeardAndLoathing/Bug-fighter`, branch `main`) is the source of truth. The owner works from several PCs, so never rely on files that exist only on one machine.
 - Start every session with `git pull`. After each finished step, commit and push to `main`.
 - Never change the repo's visibility. It stays private.
-- The phone build is a private claude.ai artifact: https://claude.ai/artifact/53LnS5DDUxWE7JXhk8RjAm. After pushing a change to `web/index.html`, republish it to that URL. Don't use GitHub Pages; it would need the repo to be public.
+- The phone build is a private claude.ai artifact: https://claude.ai/artifact/53LnS5DDUxWE7JXhk8RjAm. After pushing a change to `web/index.html`, republish it to that URL. Leave out `capabilities` when republishing so the stored `{db: {}, user: {}}` declaration (needed for cloud save) carries over. Don't use GitHub Pages; it would need the repo to be public.
 
 ## Testing
 - After changing `web/index.html`, run `node tests/run.mjs`. It needs Node 22+ and Edge or Chrome, with no npm install. It runs every `tests/*.test.js` in a headless browser, each with a fresh save. Set `BF_BROWSER` if the browser isn't found.
