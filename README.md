@@ -19,6 +19,9 @@ ahead of it: 15 bugs and the new input types below exist only in the browser ver
   trophy unlocks (Spider 24, Stink Bug 48, Mantis 80), player XP and levels, coins, fighter upgrades to level 7
   (+6% health and damage per level), a Bug Box every 3 wins and a daily reward. The CPU's level and AI scale with your trophies.
 - Screens: home lobby, fighter gallery, fighter details with stats and moves, VS intro, results with rewards, box opening.
+- First launch runs a 4-step tutorial in a fight against a dummy: attack, block, special move, super. Each step makes
+  the control you need glow. SKIP is always available, HOW TO (home, left) replays it, and finishing pays 50 coins
+  once (`TUTORIAL_REWARD`). Players who already had progress before the tutorial existed don't get it forced on them.
 - TRAIN (home, left): no clock, nobody gets KO'd, no rewards. Buttons at the top switch METER between FULL and
   CHARGE (charges normally), and DUMMY between STAND (still), MOVE (walks, no attacks) and ATTACK (fights back). Both
   choices are saved. The HUD shows the last move's startup/active/recovery frames and base damage. Leave with pause > Quit.

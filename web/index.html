@@ -181,13 +181,19 @@ button { font-family: var(--display); }
 #boxPrize .ico { width: 48px; height: 48px; }
 #toast { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); z-index: 60; background: linear-gradient(#ffe14d, #ffae00); color: #3a2200; border: 3px solid var(--ink); border-radius: 14px; padding: 10px 18px; font: 400 19px var(--display); box-shadow: 0 4px 0 var(--ink); max-width: 90%; text-align: center; pointer-events: none; }
 .pauseBtns { display: grid; gap: 12px; margin-top: 20px; }
-@media (prefers-reduced-motion: reduce) { .rays, .crate, .sq.glow { animation: none; } .btn { transition: none; } }
+#tutBar { position: absolute; left: 10px; right: 10px; top: 96px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; border: 3px solid var(--ink); background: rgba(11,21,56,.9); box-shadow: 0 3px 0 var(--ink); }
+#tutStep { flex: none; font: 400 13px var(--display); color: #3a2200; background: var(--gold); border: 2px solid var(--ink); border-radius: 7px; padding: 1px 6px; }
+#tutText { flex: 1; min-width: 0; font: 400 16px/1.15 var(--display); text-shadow: 0 2px 0 var(--ink); }
+.coach { animation: coach .7s ease-in-out infinite alternate; position: relative; z-index: 1; }
+@keyframes coach { from { box-shadow: 0 0 0 3px var(--gold); } to { box-shadow: 0 0 0 5px var(--gold), 0 0 20px 6px rgba(255,201,20,.85); } }
+@media (prefers-reduced-motion: reduce) { .rays, .crate, .sq.glow { animation: none; } .btn { transition: none; } .coach { animation: none; box-shadow: 0 0 0 4px var(--gold); } }
 </style>
 
 <div id="app">
   <div id="arena">
     <canvas id="fight" aria-label="Fight arena"></canvas>
     <button id="pauseBtn" aria-label="Pause" hidden>II</button>
+    <div id="tutBar" hidden><span id="tutStep">1/4</span><span id="tutText"></span><button class="tb" id="tutSkip">SKIP</button></div>
     <div id="trainBar" hidden><button class="tb" id="tbMeter"></button><button class="tb" id="tbDummy"></button></div>
   </div>
   <div id="pad">
@@ -219,6 +225,7 @@ button { font-family: var(--display); }
       <button class="sq blue" id="rosterBtn"><span class="ico" data-ico="bug"></span>FIGHTERS</button>
       <button class="sq green" id="dailyBtn"><span class="ico" data-ico="gift"></span>DAILY<span class="dot" id="dailyDot">!</span></button>
       <button class="sq blue" id="trainBtn"><span class="ico" data-ico="target"></span>TRAIN</button>
+      <button class="sq purple" id="tutBtn"><span class="ico" data-ico="help"></span>HOW TO</button>
     </div>
     <div class="sideR">
       <button class="sq purple" id="boxBtn"><span class="ico" data-ico="box"></span><span id="boxLabel">0/3</span><span class="dot" id="boxDot" hidden>1</span></button>
@@ -413,7 +420,7 @@ const ROSTER = [
     Look(b, [0.55, 0.2, 0.15], [0.3, 0.1, 0.08], 3, 0.45, 0.4, 3);
     b.SA = Special('Mandible Rush', G.QF, m => { m.lunge = 6; Frames(m, 8, 6, 18); });
     b.SB = Special('Acid Spit', G.Vee, m => { m.damage = 8; Shot(m, 6, 0.3, 90, [0.7, 1, 0.3, 1]); });
-    b.SU = Super('Colony Swarm', G.Star, m => { m.lunge = 5; Frames(m, 10, 8, 30); });
+    b.SU = Super('Colony Swarm', G.Mash, m => { m.lunge = 5; Frames(m, 10, 8, 30); }); // starter fighter: easiest super input
   }),
   Bug('Roach', 'Fast and hard to kill', 0.85, -1, 1, b => {
     b.maxHealth = 115; b.walkSpeed = 3; b.range = 1.2;
@@ -700,7 +707,7 @@ class AIBrain {
 const fight = {
   phase: Phase.Inactive, player: null, cpu: null, ai: new AIBrain(), playerAI: null,
   projectiles: [], phaseFrame: 0, hitstop: 0, framesLeft: 0, round: 0, pWins: 0, cWins: 0, fightBanner: false,
-  onMatchEnd: null,
+  onMatchEnd: null, onEvent: null, // onEvent: tutorial hook, gets { type: 'move', m } / { type: 'blocked' }
 
   startMatch(pBug, cBug, opts) {
     opts = opts || {};
@@ -748,7 +755,7 @@ const fight = {
     }
   },
   moveStarted(f, m) {
-    if (f.isPlayer) this.lastMove = m;
+    if (f.isPlayer) { this.lastMove = m; if (this.onEvent) this.onEvent({ type: 'move', m }); }
     if (m.tier === Tier.Super) {
       this.freeze = 42; this.freezeBy = f;
       hud.superCall(f, m.name); cam.shake(0.12); sfx.superStart(); haptics(true);
@@ -816,6 +823,7 @@ const fight = {
     const heavy = m.tier !== Tier.Light;
     const cornered = Math.abs(def.x) > STAGE_HALF - 0.1;
     if (def.isBlocking && !m.unblockable) {
+      if (def.isPlayer && this.onEvent) this.onEvent({ type: 'blocked' });
       def.health = Math.max(1, def.health - rint(m.chip * att.power));
       def.guard -= m.guardDamage;
       att.addMeter(Math.trunc(m.meterGain / 2)); def.addMeter(Math.trunc(m.meterGain / 3));
@@ -2108,7 +2116,7 @@ const BUG_META = {
   'Millipede': ['epic', 0], 'Spider': ['epic', 24], 'Stink Bug': ['mythic', 48], 'Mantis': ['legendary', 80],
   'Grasshopper': ['rare', 0], 'Pill Bug': ['super', 0], 'Hornet': ['epic', 36], 'Firefly': ['mythic', 64], 'Scorpion': ['legendary', 110],
 };
-const MAX_LV = 7, POWER_STEP = 0.06, BOX_WINS = 3;
+const MAX_LV = 7, POWER_STEP = 0.06, BOX_WINS = 3, TUTORIAL_REWARD = 50;
 function today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
 function freshSave() { return { v: 1, coins: 150, xp: 0, level: 1, trophies: {}, lv: {}, sel: 'Ant', daily: '', box: 0, boxes: 0, wins: 0, sound: true, train: { meter: 'full', act: 'stand' } }; }
 function loadSave() {
@@ -2122,6 +2130,8 @@ function loadSave() {
   return d;
 }
 const save = loadSave();
+// Players who already have progress from before the tutorial existed don't get it forced on them.
+if (save.tutorialDone === undefined) save.tutorialDone = save.wins > 0 || Object.keys(save.trophies).length > 0;
 function persist() { try { localStorage.setItem('bugfighter.save', JSON.stringify(save)); } catch (e) {} }
 
 const Meta = {
@@ -2153,6 +2163,12 @@ const Meta = {
     return { before, dT, coins, xp, levelUps, boxEarned, unlocked };
   },
   openBox() { if (save.boxes <= 0) return 0; save.boxes--; const c = 60 + Math.floor(Math.random() * 10) * 10; save.coins += c; persist(); return c; },
+  // Tutorial reward is paid once, and only for finishing it (skipping still marks it done).
+  finishTutorial(completed) {
+    const paid = completed && !save.tutorialPaid ? TUTORIAL_REWARD : 0;
+    save.tutorialDone = true; if (paid) { save.tutorialPaid = true; save.coins += paid; }
+    persist(); return paid;
+  },
   claimDaily() { if (!Meta.dailyReady()) return 0; save.daily = today(); save.coins += 80; persist(); return 80; },
   upgrade(b) { const c = Meta.upgradeCost(b); if (!c || save.coins < c) return false; save.coins -= c; save.lv[b.name] = Meta.lv(b) + 1; persist(); return true; },
 };
@@ -2166,6 +2182,7 @@ const ICONS = {
   bug: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6" ry="7" fill="#ff4a3d" stroke="#0a0a12" stroke-width="2.2"/><circle cx="12" cy="6" r="3.5" fill="#2a1a1a" stroke="#0a0a12" stroke-width="2"/><path d="M6 11l-4-2M6 15H2M6 19l-3 2M18 11l4-2M18 15h4M18 19l3 2M10 3L8 1M14 3l2-2" stroke="#0a0a12" stroke-width="2" stroke-linecap="round"/><path d="M12 8v13" stroke="#0a0a12" stroke-width="1.6"/></svg>',
   sound: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff" stroke="#0a0a12" stroke-width="2" stroke-linejoin="round"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
   target: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#0a0a12" stroke-width="2.2"/><circle cx="12" cy="12" r="6" fill="#ff4a5c" stroke="#0a0a12" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="#fff"/></svg>',
+  help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#0a0a12" stroke-width="2.2"/><path d="M9 9.2a3 3 0 1 1 4.4 2.6c-.9.5-1.4 1.1-1.4 2.2" fill="none" stroke="#0a0a12" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.4" fill="#0a0a12"/></svg>',
   crown: '<svg viewBox="0 0 24 24"><path d="M3 18L2 7l6 4 4-7 4 7 6-4-1 11z" fill="#ffc914" stroke="#0a0a12" stroke-width="2.2" stroke-linejoin="round"/><rect x="3" y="18" width="18" height="3" rx="1" fill="#ffc914" stroke="#0a0a12" stroke-width="2"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff" stroke="#0a0a12" stroke-width="2" stroke-linejoin="round"/><path d="M16 9l5 6M21 9l-5 6" stroke="#ff4a5c" stroke-width="2.6" stroke-linecap="round"/></svg>',
 };
@@ -2208,7 +2225,9 @@ function tween(el, from, to, ms) {
 function setRarity(el, b) { const [label, col] = Meta.rarity(b); el.textContent = label; el.style.background = col; }
 
 function showHome() {
-  fight.stop(); pauseBtn.hidden = true; $('trainBar').hidden = true; paused = false; pauseEl.hidden = true; vsEl.hidden = true;
+  if (mode === 'tutorial' && !save.tutorialDone) Meta.finishTutorial(false); // quitting counts as skipping
+  fight.stop(); fight.onEvent = null; pauseBtn.hidden = true; $('trainBar').hidden = true; $('tutBar').hidden = true; tutCoach([]);
+  if (mode === 'tutorial') mode = 'ranked'; paused = false; pauseEl.hidden = true; vsEl.hidden = true;
   show('home'); refreshHome();
 }
 function refreshHome() {
@@ -2268,7 +2287,7 @@ function showDetail() {
 }
 // CPU strength for the current mode.
 function cpuFor() {
-  if (mode === 'training') return { cLv: Meta.lv(chosen), ai: 1 };
+  if (mode === 'training' || mode === 'tutorial') return { cLv: Meta.lv(chosen), ai: 1 };
   if (mode === 'arcade') return { cLv: clamp(Meta.lv(chosen) + Math.floor(arcade.rung / 2), 1, MAX_LV), ai: clamp(arcade.rung, 0, 4) };
   return { cLv: Meta.cpuLevel(chosen), ai: Meta.aiLevel(chosen) };
 }
@@ -2276,8 +2295,9 @@ function beginMatch() {
   show(null); $('result').hidden = true;
   lastCpu = mode === 'arcade' ? arcade.ladder[arcade.rung] : ROSTER[Math.floor(Math.random() * ROSTER.length)];
   $('vsPName').textContent = chosen.name.toUpperCase(); $('vsCName').textContent = lastCpu.name.toUpperCase();
-  $('vsPLv').textContent = `YOU · LV ${Meta.lv(chosen)}`; $('vsCLv').textContent = mode === 'training' ? 'DUMMY' : `CPU · LV ${cpuFor().cLv}`;
-  $('vsTag').textContent = mode === 'training' ? 'Training · no clock, no rewards · press II to leave'
+  $('vsPLv').textContent = `YOU · LV ${Meta.lv(chosen)}`; $('vsCLv').textContent = mode === 'training' || mode === 'tutorial' ? 'DUMMY' : `CPU · LV ${cpuFor().cLv}`;
+  $('vsTag').textContent = mode === 'tutorial' ? 'How to play · 4 quick steps'
+    : mode === 'training' ? 'Training · no clock, no rewards · press II to leave'
     : mode === 'arcade' ? (arcade.rung === ARCADE_LEN - 1 ? 'ARCADE · FINAL BOSS' : `ARCADE · FIGHT ${arcade.rung + 1} OF ${ARCADE_LEN}`)
     : `${chosen.tagline} vs ${lastCpu.tagline.toLowerCase()}`;
   vsEl.hidden = false; sfx.init(); sfx.fight();
@@ -2288,9 +2308,11 @@ function startFromVs() {
   if (vsEl.hidden) return;
   clearTimeout(vsTimer); vsEl.hidden = true;
   const o = cpuFor();
-  fight.startMatch(chosen, lastCpu, { pLv: Meta.lv(chosen), cLv: o.cLv, ai: o.ai, dummy: mode === 'training' ? save.train : null });
+  fight.startMatch(chosen, lastCpu, { pLv: Meta.lv(chosen), cLv: o.cLv, ai: o.ai, dummy: mode === 'training' ? save.train : mode === 'tutorial' ? tut.opts : null });
   input.bind(fight.player);
   $('trainBar').hidden = mode !== 'training'; refreshTrainBar();
+  fight.onEvent = mode === 'tutorial' ? tutEvent : null;
+  $('tutBar').hidden = mode !== 'tutorial'; if (mode === 'tutorial') tutShow();
   pauseBtn.hidden = false;
 }
 vsEl.addEventListener('click', startFromVs);
@@ -2350,6 +2372,37 @@ $('crate').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key ===
 $('boxCollect').addEventListener('click', () => { $('boxModal').hidden = true; refreshHome(); if (save.boxes > 0) openBoxModal(); });
 $('playBtn').addEventListener('click', () => { sfx.init(); mode = 'ranked'; beginMatch(); });
 $('trainBtn').addEventListener('click', () => { sfx.init(); mode = 'training'; beginMatch(); });
+// ---------- First-time tutorial: 4 steps in a real fight against a dummy ----------
+const TUT_STEPS = [
+  { text: 'Tap PUNCH or KICK to attack', act: 'stand', meter: 'charge', coach: ['.btn.pl', '.btn.ph', '.btn.kl', '.btn.kh'], done: e => e.type === 'move' && e.m.tier <= Tier.Heavy },
+  { text: 'Hold BLOCK when they attack you', act: 'attack', meter: 'charge', coach: ['#block'], done: e => e.type === 'blocked' },
+  { text: 'Special move: follow the shape in the swipe zone', act: 'stand', meter: 'charge', coach: ['#zoneWrap'], card: 0, done: e => e.type === 'move' && e.m.tier === Tier.Special },
+  { text: 'Venom full! Tap the purple card, then do its input', act: 'stand', meter: 'full', coach: ['.card[data-i="2"]', '#zoneWrap'], done: e => e.type === 'move' && e.m.tier === Tier.Super },
+];
+let tut = null;
+function startTutorial() { tut = { step: 0, passed: false, opts: { act: 'stand', meter: 'charge' } }; mode = 'tutorial'; beginMatch(); }
+function tutCoach(sels) {
+  document.querySelectorAll('.coach').forEach(el => el.classList.remove('coach'));
+  sels.forEach(s => document.querySelectorAll(s).forEach(el => el.classList.add('coach')));
+}
+function tutShow() {
+  const s = TUT_STEPS[tut.step];
+  tut.passed = false; tut.opts.act = s.act; tut.opts.meter = s.meter;
+  if (s.meter === 'charge' && fight.player) fight.player.meter = 0;
+  if (s.card != null) input.select(s.card);
+  $('tutStep').textContent = `${tut.step + 1}/${TUT_STEPS.length}`; $('tutText').textContent = s.text;
+  tutCoach(s.coach);
+}
+function tutEvent(e) {
+  if (!tut || tut.passed || !TUT_STEPS[tut.step].done(e)) return;
+  tut.passed = true; tut.opts.act = 'stand'; tutCoach([]); sfx.ok(); hud.banner('NICE!', 0.9);
+  if (tut.step < TUT_STEPS.length - 1) { setTimeout(() => { if (mode === 'tutorial' && tut.passed) { tut.step++; tutShow(); } }, 1000); return; }
+  $('tutText').textContent = "You're ready to fight!";
+  const paid = Meta.finishTutorial(true);
+  setTimeout(() => { if (mode !== 'tutorial') return; showHome(); toast(paid ? `Tutorial done! +${paid} coins` : 'Tutorial done!'); }, 1600);
+}
+$('tutBtn').addEventListener('click', () => { sfx.init(); startTutorial(); });
+$('tutSkip').addEventListener('click', e => { e.currentTarget.blur(); Meta.finishTutorial(false); showHome(); });
 // Training options, saved so they stick between sessions. Read live by the fight loop.
 const DUMMY_ACTS = ['stand', 'move', 'attack'];
 function refreshTrainBar() {
@@ -2449,8 +2502,8 @@ resize();
 fillIcons();
 fight.startMatch(ROSTER[0], ROSTER[3]); fight.stop(); hud.bannerText = '';
 input.bind(fight.player);
-if (DEMO_MODE) beginMatch(); else showHome();
+if (DEMO_MODE) beginMatch(); else if (!save.tutorialDone) startTutorial(); else showHome();
 requestAnimationFrame(frame);
 window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Meta, save, showRoster, showDetail, showResult, openBoxModal, showHome, mode: () => mode, arcade: () => arcade,
-  TEMPLATES, CHARGE_SHAPES, TAP_SHAPES, CLOSED_SHAPES, GESTURE_NAMES, resample, setChosen: b => { chosen = b; } };
+  tut: () => tut, startTutorial, TEMPLATES, CHARGE_SHAPES, TAP_SHAPES, CLOSED_SHAPES, GESTURE_NAMES, resample, setChosen: b => { chosen = b; } };
 </script>
