@@ -61,6 +61,9 @@ button { font-family: var(--display); }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-shadow: var(--o);
   box-shadow: inset 0 -6px 0 rgba(0,0,0,.28), inset 0 3px 0 rgba(255,255,255,.3), 0 3px 0 var(--ink); transition: transform .05s, filter .05s;
 }
+.btn { position: relative; overflow: hidden; }
+.btn[data-cmd]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--cd, 0) * 100%); background: rgba(10,10,18,.62); pointer-events: none; }
+#right.cooling .btn[data-cmd] { filter: saturate(.35) brightness(.8); }
 .btn small { font: 700 11px var(--ui); letter-spacing: .12em; text-shadow: 0 1px 0 var(--ink); }
 .btn.down { transform: translateY(3px); box-shadow: inset 0 -2px 0 rgba(0,0,0,.28), inset 0 3px 0 rgba(255,255,255,.3), 0 0 0 var(--ink); filter: brightness(1.15); }
 .btn.pl { background: linear-gradient(#ff8a3d, #d9480f); }
@@ -320,6 +323,10 @@ button { font-family: var(--display); }
 // ---------- Constants (mirrors Fighter.cs / FightManager.cs) ----------
 const SIM_DT = 1 / 60;
 const MAX_METER = 100, MAX_GUARD = 100;
+// Punch/kick cooldown, to push players toward the swipe specials. It's set when a punch or kick starts,
+// is shared by all four buttons, and grows with the venom meter: short when empty, long when full.
+const NORMAL_CD_MIN = 12, NORMAL_CD_MAX = 210, NORMAL_CD_CURVE = 1.5; // frames at 60 Hz (0.2 s .. 3.5 s)
+function normalCooldownFrames(meter) { const k = clamp(meter / MAX_METER, 0, 1); return Math.round(NORMAL_CD_MIN + (NORMAL_CD_MAX - NORMAL_CD_MIN) * Math.pow(k, NORMAL_CD_CURVE)); }
 const BUFFER_FRAMES = 12, POISON_INTERVAL = 30, GUARD_REGEN = 0.12, KNOCK_DECAY = 0.86;
 const STAGE_HALF = 3.6, MIN_SEP = 0.95, START_OFFSET = 1.6;
 const ROUND_SECONDS = 60, ROUNDS_TO_WIN = 2, INTRO_FRAMES = 110, ROUND_END_FRAMES = 150;
@@ -540,7 +547,7 @@ class Fighter {
   resetForRound(x, facing) {
     this.x = x; this.facing = facing; this.health = this.maxHealth; this.guard = MAX_GUARD;
     this.knockVel = 0; this.poisonFrames = 0; this.slowFrames = 0; this.comboHits = 0; this.blockHeld = false;
-    this.bufCmd = C.None; this.bufLeft = 0; this.move = null; this.moveHasHit = false;
+    this.bufCmd = C.None; this.bufLeft = 0; this.move = null; this.moveHasHit = false; this.normalCd = 0; this.normalCdMax = 0;
     this.state = S.Idle; this.frame = 0; this.serial = (this.serial || 0) + 1; this.stun = 0;
     this.poisonDmg = 1; this.poisonClock = 0; this.shownHealth = this.health; this.trail = [];
   }
@@ -576,6 +583,7 @@ class Fighter {
   }
   tickStatus() {
     if (this.slowFrames > 0) this.slowFrames--;
+    if (this.normalCd > 0) this.normalCd--;
     if (this.poisonFrames <= 0) return;
     this.poisonFrames--; this.poisonClock++;
     if (this.poisonClock >= POISON_INTERVAL) {
@@ -631,7 +639,12 @@ class Fighter {
     const m = getMove(this.data, this.bufCmd);
     if (!m || m.meterCost > this.meter) { this.bufCmd = C.None; this.bufLeft = 0; return false; }
     if (m.tier <= minTierExcl) return false;
+    const normal = m.tier <= Tier.Heavy;
+    // On cooldown: the press stays buffered and fires if the cooldown ends in time. A weak-to-strong
+    // combo cancel (minTierExcl > 0) skips the check, but the strong hit still restarts the cooldown.
+    if (normal && minTierExcl === 0 && this.normalCd > 0) return false;
     this.bufCmd = C.None; this.bufLeft = 0;
+    if (normal) this.normalCd = this.normalCdMax = normalCooldownFrames(this.meter);
     this.meter -= m.meterCost; this.move = m;
     this.change(S.Attack);
     if (this.onMoveStart) this.onMoveStart(this, m);
@@ -1928,7 +1941,11 @@ const input = {
     this.select(0);
   },
   select(i) { this.selected = i; cardEls.forEach((el, j) => el.classList.toggle('sel', j === i)); },
-  send(cmd) { if (this.player && fight.phase !== Phase.Inactive && !paused) this.player.buffer(cmd); },
+  send(cmd) {
+    if (!this.player || fight.phase === Phase.Inactive || paused) return;
+    if (cmd >= C.PL && cmd <= C.KH && this.player.normalCd > BUFFER_FRAMES) this.flashFeedback('Cooling down · swipe!', '#f2b33d');
+    this.player.buffer(cmd);
+  },
   setBlock(held) { if (this.player) this.player.setBlock(held); this.blockEl.classList.toggle('down', held); },
   releaseBlock() { this.setBlock(false); keysDown.delete('block'); },
   traced(shape) {
@@ -2088,7 +2105,11 @@ function updateCards() {
   if (!input.player) return;
   const m = input.moves[2];
   cardEls[2].classList.toggle('ready', !!m && input.player.meter >= m.meterCost);
+  const p = input.player, k = p.normalCd > 0 && p.normalCdMax > 0 ? p.normalCd / p.normalCdMax : 0;
+  rightEl.style.setProperty('--cd', k.toFixed(3));
+  rightEl.classList.toggle('cooling', k > 0);
 }
+const rightEl = document.getElementById('right');
 
 // Keyboard (desktop).
 const keysDown = new Set();

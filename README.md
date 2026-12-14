@@ -11,6 +11,9 @@ ahead of it: 15 bugs and the new input types below exist only in the browser ver
   - Tap sequences: rapid taps (4 fast), drumroll (left, right, left, right halves) and tap, tap, hold.
 - New fighters: Grasshopper (kicks), Pill Bug (charge moves, armored rolls), Hornet (rushdown with poison), Firefly
   (light-based zoner with slows) and Scorpion (grappler with a tail spear and a circle-motion command grab).
+- Punch/kick cooldown (browser only): every punch or kick puts all four buttons on a shared cooldown that grows with
+  the venom meter, from 0.2 s when empty to 3.5 s when full, so a full meter pushes you toward the swipe specials.
+  Specials and supers ignore it, and a weak-to-strong combo cancel still works. Tune it with `NORMAL_CD_*`.
 - Touch: the same control pad as the Unity build. Keyboard: J/K punch, N/M kick, Space block, 1/2/3 specials, P pause.
 - Extras over the Unity build: sound effects, a pause menu, trailing health bars and status tags.
   Projectiles keep flying after a KO instead of freezing in mid-air.
