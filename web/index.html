@@ -102,6 +102,8 @@ button { font-family: var(--display); }
 }
 .sq .ico { width: 26px; height: 26px; }
 .sq.blue, .gbtn.blue { background: linear-gradient(#4d9bff, #1f5fd6); }
+.gbtn.boss { background: linear-gradient(#c062e0, #7a2bb0); }
+.vsStage { text-align: center; font: 700 13px var(--ui); letter-spacing: .08em; margin-top: 6px; opacity: .85; text-shadow: 0 2px 0 var(--ink); }
 .sq.green, .gbtn.green { background: linear-gradient(#5be86d, #1fa83a); }
 .sq.purple { background: linear-gradient(#c27aff, #7a22d6); }
 .sq.glow { animation: glow 1s ease-in-out infinite alternate; }
@@ -276,6 +278,7 @@ button { font-family: var(--display); }
       <div class="vsSide cpu"><canvas id="vsC"></canvas><b id="vsCName"></b><span id="vsCLv"></span></div>
     </div>
     <div class="vsTag" id="vsTag"></div>
+    <div class="vsStage" id="vsStage"></div>
   </section>
 
   <section id="result" class="overlay" hidden>
@@ -532,6 +535,20 @@ const ROSTER = [
   }),
 ];
 
+// ---------- Boss: the Giant Worm ----------
+// Every BOSS_EVERY ranked fights, FIGHT! becomes a boss fight: one long round against a slow worm with a
+// huge health bar. It attacks rarely and can't KO you, so it's a punching bag that hits back now and then.
+// Beat it before the clock runs out or it burrows away; rewards grow with the damage you deal.
+const BOSS_EVERY = 5, BOSS_SECONDS = 90, BOSS_STUN = 18, BOSS_THINK = [160, 260];
+// Constrict: the worm coils around you and squeezes; every button press or swipe loosens it.
+const SQUEEZE_FRAMES = 110, SQUEEZE_TICK = 20, SQUEEZE_DMG = 1, SQUEEZE_MASH = 9;
+const WORM = Bug('Giant Worm', 'A mountain of muscle that eats dirt', 1, 0, 1, b => {
+  b.boss = true; b.maxHealth = 550; b.walkSpeed = 0.55; b.range = 1.7; b.sep = 1.55;
+  b.SA = Special('Body Slam', G.None, m => { m.kind = 'slam'; m.damage = 7; m.knockdown = true; m.knockback = 4; m.armored = true; m.guardDamage = 30; Box(m, 2.4, 1.6, 0.8); Frames(m, 48, 6, 44); m.meterGain = 0; });
+  b.SB = Special('Constrict', G.None, m => { m.kind = 'constrict'; m.constrict = true; m.damage = 3; m.unblockable = true; Box(m, 1.9, 1.2, 0.8); Frames(m, 30, 5, 50); m.meterGain = 0; });
+});
+WORM.hurtOff = [0.25, 1.15]; WORM.hurtSize = [1.7, 2.3]; WORM.form.scale = 1.35;
+
 // ---------- Collision boxes ----------
 function box(cx, cy, w, h) { return { minX: cx - w / 2, maxX: cx + w / 2, minY: cy - h / 2, maxY: cy + h / 2 }; }
 function overlaps(a, b) { return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY; }
@@ -548,7 +565,7 @@ class Fighter {
   resetForRound(x, facing) {
     this.x = x; this.facing = facing; this.health = this.maxHealth; this.guard = MAX_GUARD;
     this.knockVel = 0; this.poisonFrames = 0; this.slowFrames = 0; this.comboHits = 0; this.blockHeld = false;
-    this.bufCmd = C.None; this.bufLeft = 0; this.move = null; this.moveHasHit = false; this.normalCd = 0; this.normalCdMax = 0;
+    this.bufCmd = C.None; this.bufLeft = 0; this.move = null; this.moveHasHit = false; this.normalCd = 0; this.normalCdMax = 0; this.squeeze = 0;
     this.state = S.Idle; this.frame = 0; this.serial = (this.serial || 0) + 1; this.stun = 0;
     this.poisonDmg = 1; this.poisonClock = 0; this.shownHealth = this.health; this.trail = [];
   }
@@ -573,6 +590,11 @@ class Fighter {
   tick(manager) {
     this.tickStatus();
     if (this.bufLeft > 0) { this.bufLeft--; if (this.bufLeft === 0) this.bufCmd = C.None; }
+    if (this.squeeze > 0) { // held by the worm's Constrict
+      this.squeeze--; this.stun = 9999;
+      if (this.squeeze % SQUEEZE_TICK === 0 && this.health > 1) { this.health = Math.max(1, this.health - SQUEEZE_DMG); this.flash = 2; }
+      if (this.squeeze === 0) { this.change(S.Idle); this.knockVel = -this.facing * 5; }
+    }
     const before = this.serial;
     this.stateTick(manager);
     if (before === this.serial) this.frame++;
@@ -719,6 +741,22 @@ class AIBrain {
   }
 }
 
+// The worm: never blocks, thinks slowly, picks Body Slam or (up close) Constrict.
+class BossBrain {
+  bind(f) { this.self = f; this.blockChance = 0; this.resetForRound(); }
+  resetForRound() { this.timer = 150; }
+  tick() {
+    const s = this.self, o = s.opp;
+    s.setBlock(false);
+    if (o.squeeze > 0) { this.timer = Math.max(this.timer, 80); return; }
+    if (!s.isNeutral || --this.timer > 0) return;
+    this.timer = randRange(BOSS_THINK[0], BOSS_THINK[1]);
+    if (o.isInvulnerable) return;
+    const d = s.distance;
+    if (d < 2.1 && Math.random() < 0.45) s.buffer(C.SB); else if (d < 3.4) s.buffer(C.SA);
+  }
+}
+
 // ---------- Fight manager (mirrors FightManager.cs) ----------
 const fight = {
   phase: Phase.Inactive, player: null, cpu: null, ai: new AIBrain(), playerAI: null,
@@ -733,6 +771,9 @@ const fight = {
     this.player.opp = this.cpu; this.cpu.opp = this.player;
     this.player.onMoveStart = this.cpu.onMoveStart = (f, m) => this.moveStarted(f, m);
     this.freeze = 0; this.freezeBy = null; this.slowUntil = 0;
+    this.boss = !!opts.boss; this.stage = opts.stage || 'garden';
+    if (!this.normalAI) this.normalAI = this.ai;
+    this.ai = this.boss ? new BossBrain() : this.normalAI;
     this.ai.bind(this.cpu, opts.ai || 0);
     if (DEMO_MODE) { this.playerAI = new AIBrain(); this.playerAI.bind(this.player, 2); } else this.playerAI = null;
     this.round = 0; this.pWins = 0; this.cWins = 0;
@@ -745,11 +786,12 @@ const fight = {
     this.player.resetForRound(-START_OFFSET, 1); this.cpu.resetForRound(START_OFFSET, -1);
     this.ai.resetForRound(); if (this.playerAI) this.playerAI.resetForRound();
     input.releaseBlock();
-    this.framesLeft = ROUND_SECONDS * 60; this.hitstop = 0; this.fightBanner = false;
-    hud.banner(this.round === 1 ? 'ROUND 1' : (this.round === 2 ? 'ROUND 2' : 'FINAL ROUND'), 1.2);
+    this.framesLeft = (this.boss ? BOSS_SECONDS : ROUND_SECONDS) * 60; this.hitstop = 0; this.fightBanner = false;
+    hud.banner(this.boss ? 'BOSS FIGHT' : this.round === 1 ? 'ROUND 1' : (this.round === 2 ? 'ROUND 2' : 'FINAL ROUND'), 1.2);
     this.setPhase(Phase.Intro);
   },
   stop() { this.projectiles.length = 0; this.setPhase(Phase.Inactive); },
+  get bossDamage() { return this.cpu ? this.cpu.maxHealth - Math.max(0, this.cpu.health) : 0; },
   setPhase(p) { this.phase = p; this.phaseFrame = 0; },
 
   step() {
@@ -802,12 +844,12 @@ const fight = {
   resolvePush() {
     const p = this.player, c = this.cpu;
     this.clamp(p); this.clamp(c);
-    const gap = c.x - p.x;
-    if (gap < MIN_SEP) {
-      const push = (MIN_SEP - gap) * 0.5;
-      p.x -= push; c.x += push;
-      if (p.x < -STAGE_HALF) { p.x = -STAGE_HALF; c.x = p.x + MIN_SEP; }
-      if (c.x > STAGE_HALF) { c.x = STAGE_HALF; p.x = c.x - MIN_SEP; }
+    const gap = c.x - p.x, sep = Math.max(MIN_SEP, p.data.sep || 0, c.data.sep || 0);
+    if (gap < sep) {
+      const wp = c.data.boss ? 1 : (p.data.boss ? 0 : 0.5); // a boss doesn't get shoved around
+      p.x -= (sep - gap) * wp; c.x += (sep - gap) * (1 - wp);
+      if (p.x < -STAGE_HALF) { p.x = -STAGE_HALF; c.x = p.x + sep; }
+      if (c.x > STAGE_HALF) { c.x = STAGE_HALF; p.x = c.x - sep; }
     }
   },
   resolveMelee(att, def) {
@@ -866,6 +908,7 @@ const fight = {
     if (att.comboHits >= 2) hud.combo(att.isPlayer, att.comboHits);
     if (m.knockdown || m.tier >= Tier.Special || (heavy && Math.random() < 0.35)) hud.word(pt[0], pt[1] + 0.55);
     if (this.dummy && def.health <= 0) def.health = def.maxHealth; // the training dummy never goes down
+    if (this.boss && def.isPlayer && def.health < 1) def.health = 1; // the worm can't KO you
     if (def.health <= 0) {
       def.enterKO(m.knockback + 2); this.hitstop = 0;
       this.slowUntil = now() + 1.3; hud.flash = 1; fx.dust(def.x - def.facing * 0.6, 12, -def.facing);
@@ -873,12 +916,23 @@ const fight = {
       this.endRound(att, 'K.O.');
       return;
     }
-    if (!armored) { if (m.knockdown) { def.enterKnockdown(m.knockback); fx.dust(def.x - def.facing * 0.6, 8, -def.facing); } else def.enterHitstun(m.hitstun, m.knockback); }
+    if (m.constrict) {
+      def.squeeze = SQUEEZE_FRAMES; def.setBlock(false); if (def.isPlayer) { input.releaseBlock(); input.flashFeedback('Mash to break free!', '#ffb4a0'); }
+      def.enterHitstun(9999, 0);
+      this.hitstop = 6; cam.shake(0.15); haptics(true); sfx.hit(true);
+      return;
+    }
+    if (def.data.boss) { if (!armored) def.enterHitstun(Math.min(m.hitstun, BOSS_STUN), m.knockback * 0.15); } // no knockdowns for the worm
+    else if (!armored) { if (m.knockdown) { def.enterKnockdown(m.knockback); fx.dust(def.x - def.facing * 0.6, 8, -def.facing); } else def.enterHitstun(m.hitstun, m.knockback); }
     if (cornered) att.knockVel = -att.facing * m.knockback * 0.6;
     this.hitstop = heavy ? 9 : 5;
     cam.shake(heavy ? 0.22 : 0.08); haptics(heavy); sfx.hit(heavy);
   },
   endByTime() {
+    if (this.boss) { // the worm escapes underground
+      input.releaseBlock(); this.cpu.enterVictory();
+      hud.banner('IT GOT AWAY!', 1.8); this.setPhase(Phase.RoundEnd); return;
+    }
     const pr = this.player.health / this.player.maxHealth, cr = this.cpu.health / this.cpu.maxHealth;
     if (Math.abs(pr - cr) < 1e-6) { hud.banner('DRAW', 1.6); this.setPhase(Phase.RoundEnd); this.round--; return; }
     this.endRound(pr > cr ? this.player : this.cpu, 'TIME UP');
@@ -887,12 +941,13 @@ const fight = {
     if (winner === this.player) this.pWins++; else this.cWins++;
     if (winner.state !== S.KO) winner.enterVictory();
     if (winner.health >= winner.maxHealth) { text = 'PERFECT'; if (winner === this.player) this.perfects++; }
+    if (this.boss && winner === this.player) text = 'WORM DOWN!';
     input.releaseBlock();
     hud.banner(text, 1.6);
     this.setPhase(Phase.RoundEnd);
   },
   finishRound() {
-    if (this.pWins >= ROUNDS_TO_WIN || this.cWins >= ROUNDS_TO_WIN) {
+    if (this.boss || this.pWins >= ROUNDS_TO_WIN || this.cWins >= ROUNDS_TO_WIN) {
       const won = this.pWins > this.cWins;
       this.setPhase(Phase.MatchEnd);
       if (this.onMatchEnd) this.onMatchEnd(won);
@@ -1073,7 +1128,7 @@ const cam = {
   update(dt) {
     let tx = 0, tw = 7;
     if (fight.player) {
-      const p = fight.player.x, c = fight.cpu.x, mid = (p + c) / 2, d = Math.abs(c - p);
+      const p = fight.player.x, c = fight.cpu.x, mid = (p + c) / 2 + (fight.boss ? 0.7 : 0), d = Math.abs(c - p) + (fight.boss ? 1.2 : 0);
       tw = clamp(d + 3.6, 5.4, 8.6);
       const limit = STAGE_HALF + 1.3, half = tw / 2;
       tx = half >= limit ? 0 : clamp(mid, -limit + half, limit - half);
@@ -1619,31 +1674,57 @@ function drawBug(ctx, f, time, opts) {
   ctx.restore();
 }
 
-// ---------- Stage: a garden floor at golden hour ----------
+// ---------- Stages: each fight picks one of these arenas ----------
 function hash(i) { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); }
 function layerTx(ctx, par) { ctx.setTransform(DPR * cam.ppu, 0, 0, -DPR * cam.ppu, DPR * (W / 2 - cam.x * par * cam.ppu + cam.sx * par), DPR * (GROUND + cam.sy * par)); }
-function drawStage(ctx, time) {
+const INK = '#0a0a12';
+function skyGrad(ctx, a, b, c) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const g = ctx.createLinearGradient(0, 0, 0, GROUND);
-  g.addColorStop(0, '#1d6fe8'); g.addColorStop(0.5, '#4fb0ff'); g.addColorStop(1, '#bff0ff');
+  g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, c);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND + 2);
-  // Low sun.
-  const sx = W * 0.5 - cam.x * cam.ppu * 0.08, sy = GROUND * 0.86;
-  const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, W * 0.45);
-  sg.addColorStop(0, 'rgba(255,255,230,0.95)'); sg.addColorStop(0.1, 'rgba(255,250,200,0.5)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = sg; ctx.fillRect(0, 0, W, GROUND);
-  // Far grass stalks (slow parallax).
+}
+function glow(ctx, x, y, r, col, a) { // screen-space soft light; col is 'r,g,b'
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`);
+  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function inked(ctx, fill, lw) { ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = lw || 0.06; ctx.strokeStyle = INK; ctx.stroke(); }
+// The fighting floor: a slab the width of the arena, with fill below it.
+const SLAB_X = -STAGE_HALF - 1.1, SLAB_W = (STAGE_HALF + 1.1) * 2;
+function slab(ctx, under, top, rim) {
+  cam.worldTx(ctx);
+  if (under) { ctx.fillStyle = under; ctx.fillRect(-25, -8, 50, 8); }
+  ctx.fillStyle = top; ctx.fillRect(SLAB_X, -0.3, SLAB_W, 0.3); ctx.lineWidth = 0.05; ctx.strokeStyle = INK; ctx.strokeRect(SLAB_X, -0.3, SLAB_W, 0.3);
+  ctx.fillStyle = rim; ctx.fillRect(SLAB_X, -0.07, SLAB_W, 0.07);
+}
+const edgesX = [-(STAGE_HALF + 0.75), STAGE_HALF + 0.75];
+function rainStreaks(ctx, time, n, seed, len, alpha) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.strokeStyle = `rgba(220,235,255,${alpha})`; ctx.lineWidth = 1.2; ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const sp = 1.4 + hash(i + seed) * 0.6, y = ((hash(i + seed + 7) + time * sp) % 1) * (GROUND + 40) - 20;
+    const x = hash(i + seed + 3) * (W + 60) - 30 - cam.x * cam.ppu * 0.2 % W;
+    ctx.moveTo(x, y); ctx.lineTo(x - len * 0.25, y + len);
+  }
+  ctx.stroke();
+}
+
+// 1. Garden at golden hour (the original arena).
+function gardenBack(ctx, time) {
+  skyGrad(ctx, '#1d6fe8', '#4fb0ff', '#bff0ff');
+  glow(ctx, W * 0.5 - cam.x * cam.ppu * 0.08, GROUND * 0.86, W * 0.45, '255,250,210', 0.9);
   layerTx(ctx, 0.3);
   for (let i = 0; i < 26; i++) {
     const x = -16 + i * 1.3 + hash(i) * 0.8, h = 2.6 + hash(i + 40) * 3.4, lean = (hash(i + 9) - 0.5) * 0.8;
     ctx.beginPath(); ctx.moveTo(x - 0.09, 0); ctx.quadraticCurveTo(x + lean * 0.5, h * 0.6, x + lean, h); ctx.quadraticCurveTo(x + lean * 0.5 + 0.06, h * 0.6, x + 0.09, 0);
     ctx.fillStyle = 'rgba(46,150,90,0.55)'; ctx.fill();
   }
-  // Mid layer: mushrooms and big leaves.
   layerTx(ctx, 0.6);
   [[-7.5, 2.6, 1.4], [6.8, 3.2, 1.7], [-3.4, 1.4, 0.8], [11, 2.2, 1.2]].forEach(([x, h, r]) => {
-    ctx.fillStyle = '#f3e2c4'; ctx.fillRect(x - r * 0.16, 0, r * 0.32, h); ctx.strokeStyle = '#0a0a12'; ctx.lineWidth = 0.05; ctx.strokeRect(x - r * 0.16, 0, r * 0.32, h);
-    ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.55, 0, 0, Math.PI); ctx.fillStyle = '#ff3a2a'; ctx.fill(); ctx.lineWidth = 0.06; ctx.strokeStyle = '#0a0a12'; ctx.stroke();
+    ctx.fillStyle = '#f3e2c4'; ctx.fillRect(x - r * 0.16, 0, r * 0.32, h); ctx.strokeStyle = INK; ctx.lineWidth = 0.05; ctx.strokeRect(x - r * 0.16, 0, r * 0.32, h);
+    ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.55, 0, 0, Math.PI); inked(ctx, '#ff3a2a');
     ctx.beginPath(); ctx.ellipse(x, h, r, r * 0.12, 0, 0, Math.PI * 2); ctx.fillStyle = '#b81f14'; ctx.fill();
     for (let k = 0; k < 4; k++) ellipse(ctx, x - r * 0.6 + k * r * 0.4, h + r * (0.25 + 0.1 * (k % 2)), r * 0.16, r * 0.1, 'rgba(255,255,255,0.95)');
   });
@@ -1651,20 +1732,15 @@ function drawStage(ctx, time) {
     const x = -10 + i * 4.2 + hash(i + 3), s = 1.2 + hash(i + 7);
     ctx.save(); ctx.translate(x, 0); ctx.rotate((hash(i + 1) - 0.5) * 0.6);
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 0.7, s * 0.9, 0, s * 2); ctx.quadraticCurveTo(-s * 0.7, s * 0.9, 0, 0);
-    ctx.fillStyle = '#3fbf4a'; ctx.fill(); ctx.lineWidth = 0.06; ctx.strokeStyle = '#0a0a12'; ctx.stroke(); ctx.restore();
+    inked(ctx, '#3fbf4a'); ctx.restore();
   }
-  // Fireflies.
   for (let i = 0; i < 12; i++) {
     const x = -8 + hash(i + 50) * 16 + Math.sin(time * 0.6 + i) * 0.4, y = 1 + hash(i + 60) * 3 + Math.sin(time * 0.9 + i * 2) * 0.25;
     const a = 0.35 + 0.35 * Math.sin(time * 3 + i * 1.7);
     ellipse(ctx, x, y, 0.14, 0.14, `rgba(255,255,200,${a * 0.3})`); ellipse(ctx, x, y, 0.04, 0.04, `rgba(255,255,230,${a})`);
   }
-  // Fighting floor: a flat stone slab in the soil.
-  cam.worldTx(ctx);
-  ctx.fillStyle = '#8a5530'; ctx.fillRect(-25, -8, 50, 8);
-  ctx.fillStyle = '#d08a3e'; ctx.fillRect(-STAGE_HALF - 1.1, -0.3, (STAGE_HALF + 1.1) * 2, 0.3); ctx.lineWidth = 0.05; ctx.strokeStyle = '#0a0a12'; ctx.strokeRect(-STAGE_HALF - 1.1, -0.3, (STAGE_HALF + 1.1) * 2, 0.3);
-  ctx.fillStyle = '#f2b35e'; ctx.fillRect(-STAGE_HALF - 1.1, -0.07, (STAGE_HALF + 1.1) * 2, 0.07);
-  for (let i = 0; i < 9; i++) { const x = -STAGE_HALF - 0.6 + i * 0.95; ctx.fillStyle = 'rgba(40,28,20,0.35)'; ctx.fillRect(x, -0.26, 0.02, 0.2); }
+  slab(ctx, '#8a5530', '#d08a3e', '#f2b35e');
+  for (let i = 0; i < 9; i++) { ctx.fillStyle = 'rgba(40,28,20,0.35)'; ctx.fillRect(-STAGE_HALF - 0.6 + i * 0.95, -0.26, 0.02, 0.2); }
   for (let i = 0; i < 30; i++) {
     const x = -14 + i * 0.95 + hash(i + 80) * 0.3;
     if (Math.abs(x) < STAGE_HALF + 1.1) continue;
@@ -1673,22 +1749,412 @@ function drawStage(ctx, time) {
     ctx.fillStyle = '#4fd04a'; ctx.fill();
   }
   for (let i = 0; i < 10; i++) ellipse(ctx, -12 + i * 2.6 + hash(i + 20), -0.6 - hash(i + 30) * 1.2, 0.3, 0.16, 'rgba(176,120,70,0.9)');
-  // Walls: two twig posts.
-  for (const sgn of [-1, 1]) {
-    const x = sgn * (STAGE_HALF + 0.75);
+  for (const x of edgesX) { // twig posts
+    const sgn = Math.sign(x);
     ctx.fillStyle = '#4d3423'; ctx.fillRect(x - 0.09, -0.2, 0.18, 2.1);
     ctx.fillStyle = '#6a4a32'; ctx.fillRect(x - 0.09, -0.2, 0.06, 2.1);
     ellipse(ctx, x - sgn * 0.18, 1.6, 0.34, 0.13, '#5d8b45');
   }
 }
-function drawForeground(ctx) {
+function grassFore(ctx, col) {
   layerTx(ctx, 1.35);
   for (let i = 0; i < 16; i++) {
     const x = -12 + i * 1.6 + hash(i + 100), h = 0.5 + hash(i + 110) * 0.5;
     ctx.beginPath(); ctx.moveTo(x - 0.12, -2.5); ctx.quadraticCurveTo(x, -1.2, x + (hash(i + 5) - 0.5) * 0.6, -1.15 + h);
-    ctx.quadraticCurveTo(x + 0.05, -1.2, x + 0.12, -2.5); ctx.fillStyle = '#1e7a2a'; ctx.fill();
+    ctx.quadraticCurveTo(x + 0.05, -1.2, x + 0.12, -2.5); ctx.fillStyle = col; ctx.fill();
   }
 }
+
+// 2. Midnight kitchen: a cutting board under the fridge light, a toaster as big as a house.
+function kitchenBack(ctx, time) {
+  skyGrad(ctx, '#0b1430', '#1b2a55', '#2a3d6e');
+  layerTx(ctx, 0.3);
+  for (let x = -16; x < 16; x += 1.1) for (let y = 0; y < 10; y += 1.1) {
+    ctx.fillStyle = hash(x * 7 + y * 13) > 0.85 ? '#2c4677' : '#203660'; ctx.fillRect(x + 0.05, y + 0.05, 1, 1);
+  }
+  // Window with the moon.
+  ctx.fillStyle = '#071029'; ctx.fillRect(-3, 2.6, 3.4, 2.6);
+  ellipse(ctx, -0.6, 4.4, 0.8, 0.8, '#f4f1d8'); ellipse(ctx, -0.35, 4.55, 0.8, 0.8, '#071029');
+  for (let i = 0; i < 6; i++) ellipse(ctx, -2.7 + hash(i + 200) * 3, 2.9 + hash(i + 210) * 2.1, 0.04, 0.04, '#fff');
+  ctx.strokeStyle = '#c9d4e8'; ctx.lineWidth = 0.14; ctx.strokeRect(-3, 2.6, 3.4, 2.6);
+  ctx.beginPath(); ctx.moveTo(-1.3, 2.6); ctx.lineTo(-1.3, 5.2); ctx.moveTo(-3, 3.9); ctx.lineTo(0.4, 3.9); ctx.stroke();
+  // Fridge light spilling in from the left.
+  glow(ctx, W * 0.05 - cam.x * cam.ppu * 0.3, GROUND * 0.55, W * 0.75, '255,226,160', 0.32);
+  layerTx(ctx, 0.6);
+  // Toaster.
+  roundRect(ctx, -5.6, 0, 3.4, 2.6, 0.5);
+  const tg = ctx.createLinearGradient(-5.6, 0, -2.2, 0); tg.addColorStop(0, '#7d8aa3'); tg.addColorStop(0.35, '#e6edf7'); tg.addColorStop(1, '#6b7791');
+  inked(ctx, tg, 0.07);
+  ctx.fillStyle = INK; ctx.fillRect(-5.1, 2.45, 1, 0.12); ctx.fillRect(-3.7, 2.45, 1, 0.12);
+  ctx.fillStyle = '#2b2f3a'; ctx.fillRect(-2.25, 1.4, 0.3, 0.14);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-5, 0.3, 0.14, 1.9);
+  // Sugar cubes, stacked.
+  [[1.6, 0], [2.4, 0], [3.2, 0], [2, 0.78], [2.8, 0.78], [2.4, 1.56]].forEach(([x, y]) => {
+    ctx.beginPath(); ctx.rect(x, y, 0.76, 0.76); inked(ctx, '#f4f6fb', 0.05);
+    for (let k = 0; k < 4; k++) ellipse(ctx, x + 0.15 + hash(x * 3 + k) * 0.5, y + 0.15 + hash(y * 5 + k + 9) * 0.5, 0.06, 0.06, '#c9d1e2');
+  });
+  // Mug with steam.
+  roundRect(ctx, 4.2, 0, 1.7, 2, 0.2); inked(ctx, '#d8463a', 0.07);
+  ctx.beginPath(); ctx.arc(5.9, 1, 0.5, -Math.PI / 2, Math.PI / 2); ctx.lineWidth = 0.18; ctx.strokeStyle = '#d8463a'; ctx.stroke();
+  for (let i = 0; i < 3; i++) {
+    const ph = (time * 0.4 + i / 3) % 1, x = 4.7 + i * 0.4;
+    ctx.beginPath(); ctx.moveTo(x, 2.1 + ph * 1.6);
+    ctx.quadraticCurveTo(x + 0.3 * Math.sin(time + i), 2.5 + ph * 1.6, x, 2.9 + ph * 1.6);
+    ctx.lineWidth = 0.1; ctx.strokeStyle = `rgba(230,235,255,${0.4 * (1 - ph)})`; ctx.stroke();
+  }
+  slab(ctx, '#3a2414', '#c98d4f', '#e8b77a');
+  ctx.strokeStyle = 'rgba(110,62,28,0.45)'; ctx.lineWidth = 0.02;
+  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(SLAB_X, -0.08 - i * 0.05); ctx.bezierCurveTo(-1, -0.1 - i * 0.05, 1, -0.02 - i * 0.06, -SLAB_X, -0.1 - i * 0.04); ctx.stroke(); }
+  for (let i = 0; i < 14; i++) ellipse(ctx, -12 + hash(i + 300) * 24, -0.5 - hash(i + 310) * 1.6, 0.12 + hash(i) * 0.1, 0.08, '#b07a3c');
+  for (const x of edgesX) { ctx.beginPath(); ctx.rect(x - 0.22, 0, 0.44, 0.44); inked(ctx, '#f4f6fb', 0.05); }
+}
+function kitchenFore(ctx) {
+  layerTx(ctx, 1.35);
+  for (let i = 0; i < 7; i++) ellipse(ctx, -10 + i * 3.4 + hash(i + 400), -1.9 + hash(i + 410) * 0.4, 0.45, 0.28, 'rgba(120,76,36,0.9)');
+}
+
+// 3. Rainy puddle: a stone island in a rippling puddle, rain coming down.
+function puddleBack(ctx, time) {
+  skyGrad(ctx, '#33475a', '#647d8f', '#a3b6bf');
+  rainStreaks(ctx, time, 40, 500, 14, 0.25);
+  layerTx(ctx, 0.3);
+  for (let i = 0; i < 24; i++) {
+    const x = -16 + i * 1.4 + hash(i + 520) * 0.8, h = 2 + hash(i + 530) * 3, lean = (hash(i + 540) - 0.5) * 1.2;
+    ctx.beginPath(); ctx.moveTo(x - 0.1, 0); ctx.quadraticCurveTo(x + lean * 0.4, h * 0.6, x + lean, h); ctx.quadraticCurveTo(x + lean * 0.4 + 0.07, h * 0.6, x + 0.1, 0);
+    ctx.fillStyle = 'rgba(38,80,74,0.7)'; ctx.fill();
+  }
+  layerTx(ctx, 0.6);
+  // Drooping leaf with a drop that swells and falls.
+  ctx.beginPath(); ctx.moveTo(-5.5, 0); ctx.quadraticCurveTo(-4.5, 3.6, -1.7, 3.4); ctx.quadraticCurveTo(-2.7, 2.6, -5.1, 0); inked(ctx, '#3a8f52', 0.07);
+  ctx.beginPath(); ctx.moveTo(-5.3, 0); ctx.quadraticCurveTo(-4.1, 3, -1.9, 3.3); ctx.lineWidth = 0.04; ctx.strokeStyle = '#25673a'; ctx.stroke();
+  const ph = (time * 0.5) % 1, dy = ph < 0.7 ? 0 : (ph - 0.7) / 0.3 * 3.3, ds = ph < 0.7 ? 0.08 + ph * 0.2 : 0.22;
+  ellipse(ctx, -1.75, 3.3 - ds - dy, ds * 1.6, ds * 2, 'rgba(200,230,255,0.85)');
+  [[3.2, 1.1, 0.7], [5.2, 0.8, 0.5], [0.6, 0.5, 0.4]].forEach(([x, rx, ry], i) => {
+    ctx.beginPath(); ctx.ellipse(x, ry * 0.6, rx, ry, 0, 0, Math.PI * 2); inked(ctx, i ? '#7c868d' : '#8c969c', 0.06);
+    ellipse(ctx, x - rx * 0.3, ry * 0.95, rx * 0.4, ry * 0.2, 'rgba(255,255,255,0.35)');
+  });
+  // Water all around, a stone island to fight on.
+  cam.worldTx(ctx);
+  const wg = ctx.createLinearGradient(0, 0, 0, -6); wg.addColorStop(0, '#5f8aa0'); wg.addColorStop(1, '#22465a');
+  ctx.fillStyle = wg; ctx.fillRect(-25, -8, 50, 8);
+  for (let i = 0; i < 8; i++) { // ripples
+    const ph = (time * 0.6 + hash(i + 560)) % 1, x = -12 + hash(i + 570 + Math.floor(time * 0.6 + hash(i + 560))) * 24, y = -0.8 - hash(i + 580) * 1.4;
+    ctx.beginPath(); ctx.ellipse(x, y, 0.2 + ph * 0.9, 0.06 + ph * 0.22, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 0.03; ctx.strokeStyle = `rgba(230,245,255,${0.6 * (1 - ph)})`; ctx.stroke();
+  }
+  roundRect(ctx, SLAB_X - 0.3, -0.9, SLAB_W + 0.6, 0.9, 0.3); inked(ctx, '#6e7a82', 0.05);
+  slab(ctx, null, '#8d969c', '#b9c2c6');
+  for (let i = 0; i < 7; i++) ellipse(ctx, SLAB_X + 0.6 + i * 1.15, -0.55, 0.3, 0.1, 'rgba(60,70,78,0.5)');
+  for (const x of edgesX) { ctx.beginPath(); ctx.ellipse(x, 0.2, 0.3, 0.24, 0, 0, Math.PI * 2); inked(ctx, '#7c868d', 0.05); }
+}
+function puddleFore(ctx, time) {
+  grassFore(ctx, '#1d4a3a');
+  rainStreaks(ctx, time, 16, 600, 26, 0.45);
+}
+
+// 4. Picnic blanket at noon: gingham floor, a watermelon slice, a soda can.
+function picnicBack(ctx, time) {
+  skyGrad(ctx, '#2f9cf0', '#86cdff', '#e2f6ff');
+  layerTx(ctx, 0.1);
+  for (let i = 0; i < 5; i++) { // clouds
+    const x = -9 + i * 4.6 + ((time * 0.08 + hash(i + 700) * 4) % 22) - 4, y = 4.5 + hash(i + 710) * 2;
+    for (let k = 0; k < 4; k++) ellipse(ctx, x + k * 0.55 - 0.8, y + (k % 2) * 0.25, 1.1, 0.75, 'rgba(255,255,255,0.92)');
+  }
+  layerTx(ctx, 0.3);
+  for (let i = 0; i < 18; i++) ellipse(ctx, -16 + i * 1.9 + hash(i + 720), 1.2 + hash(i + 730) * 1.2, 2.2, 2, i % 2 ? '#3e9a4a' : '#4aad55');
+  // Wicker basket.
+  roundRect(ctx, 0.6, 0, 3.6, 2.2, 0.25); inked(ctx, '#c58b48', 0.07);
+  ctx.strokeStyle = 'rgba(120,74,30,0.6)'; ctx.lineWidth = 0.05;
+  for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo(0.6, i * 0.37); ctx.lineTo(4.2, i * 0.37); ctx.stroke(); }
+  for (let i = 1; i < 9; i++) { ctx.beginPath(); ctx.moveTo(0.6 + i * 0.4, 0); ctx.lineTo(0.6 + i * 0.4, 2.2); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(2.4, 2.2, 1.4, 0, Math.PI); ctx.lineWidth = 0.16; ctx.strokeStyle = '#8a5a2a'; ctx.stroke();
+  layerTx(ctx, 0.6);
+  // Watermelon slice.
+  const wx = -3.4, wr = 2.4;
+  ctx.beginPath(); ctx.arc(wx, 0, wr, 0, Math.PI); inked(ctx, '#2f8f3a', 0.08);
+  ctx.beginPath(); ctx.arc(wx, 0, wr - 0.22, 0, Math.PI); ctx.fillStyle = '#e9f7d6'; ctx.fill();
+  ctx.beginPath(); ctx.arc(wx, 0, wr - 0.36, 0, Math.PI); ctx.fillStyle = '#f2475a'; ctx.fill();
+  for (let i = 0; i < 9; i++) {
+    const a = 0.3 + i * 0.3, r = 0.8 + hash(i + 740) * 0.9;
+    ctx.save(); ctx.translate(wx + Math.cos(a) * r, Math.sin(a) * r); ctx.rotate(a);
+    ctx.beginPath(); ctx.ellipse(0, 0, 0.13, 0.07, 0, 0, Math.PI * 2); ctx.fillStyle = '#1a1010'; ctx.fill(); ctx.restore();
+  }
+  // Soda can.
+  ctx.beginPath(); ctx.rect(3, 0, 1.3, 2.6); inked(ctx, '#e0262c', 0.07);
+  ctx.beginPath(); ctx.moveTo(3, 1); ctx.bezierCurveTo(3.4, 1.5, 3.9, 0.7, 4.3, 1.3); ctx.lineWidth = 0.16; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(3.65, 2.6, 0.65, 0.14, 0, 0, Math.PI * 2); inked(ctx, '#d3d8df', 0.05);
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(3.2, 0.2, 0.12, 2.2);
+  // Gingham blanket.
+  cam.worldTx(ctx);
+  ctx.fillStyle = '#3b7a2e'; ctx.fillRect(-25, -8, 50, 8);
+  const cs = 0.45;
+  for (let r = 0; r < 5; r++) for (let c = -40; c < 40; c++) {
+    const a = r % 2, b = ((c % 2) + 2) % 2;
+    ctx.fillStyle = a && b ? '#c8232b' : (a || b ? '#f08a8f' : '#fff5ee');
+    ctx.fillRect(c * cs, -0.3 - (r + 1) * cs, cs + 0.01, cs + 0.01);
+  }
+  slab(ctx, null, '#e2393f', '#ff9ea3');
+  for (const x of edgesX) { ellipse(ctx, x, 0.25, 0.5, 0.5, INK); ellipse(ctx, x, 0.25, 0.42, 0.42, '#7b3fa0'); ellipse(ctx, x - 0.12, 0.36, 0.12, 0.1, 'rgba(255,255,255,0.5)'); }
+}
+function picnicFore(ctx) { grassFore(ctx, '#2a8a34'); }
+
+// 5. Porch light at night: moths circling a bulb above a wooden deck.
+function porchBack(ctx, time) {
+  skyGrad(ctx, '#0a0a24', '#1a1640', '#3a2a4a');
+  layerTx(ctx, 0.3);
+  for (let y = 0; y < 10; y += 0.55) {
+    ctx.fillStyle = Math.round(y / 0.55) % 2 ? '#3a3350' : '#342d49'; ctx.fillRect(-18, y, 36, 0.5);
+  }
+  // Door with a lit window.
+  ctx.beginPath(); ctx.rect(-3.4, 0, 2.6, 5.2); inked(ctx, '#2a1f2e', 0.1);
+  ctx.fillStyle = '#ffcf7a'; ctx.fillRect(-2.9, 3, 1.6, 1.6);
+  ctx.strokeStyle = '#2a1f2e'; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.moveTo(-2.1, 3); ctx.lineTo(-2.1, 4.6); ctx.moveTo(-2.9, 3.8); ctx.lineTo(-1.3, 3.8); ctx.stroke();
+  ellipse(ctx, -1.2, 2.4, 0.16, 0.16, '#c9a24a');
+  // The bulb and its moths.
+  const bx = W * 0.62 - cam.x * cam.ppu * 0.3, by = GROUND * 0.16, flick = 0.92 + 0.08 * Math.sin(time * 23) * Math.sin(time * 7);
+  glow(ctx, bx, by, W * 0.8, '255,214,140', 0.42 * flick);
+  ctx.fillStyle = '#2b2730'; ctx.fillRect(bx - 7, 0, 14, by - 12);
+  ctx.beginPath(); ctx.arc(bx, by, 13, 0, Math.PI * 2); ctx.fillStyle = '#fff6d8'; ctx.fill();
+  glow(ctx, bx, by, 40, '255,250,220', 0.8 * flick);
+  for (let i = 0; i < 4; i++) {
+    const a = time * (1.3 + i * 0.3) + i * 1.6, r = 30 + i * 11, mx = bx + Math.cos(a) * r, my = by + Math.sin(a * 1.3) * r * 0.6;
+    const flap = 0.3 + 0.7 * Math.abs(Math.sin(time * 18 + i));
+    ctx.fillStyle = '#d9c9a8';
+    ctx.beginPath(); ctx.ellipse(mx - 4, my, 5, 3.5 * flap, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(mx + 4, my, 5, 3.5 * flap, 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6b5a44'; ctx.fillRect(mx - 1, my - 3, 2, 6);
+  }
+  layerTx(ctx, 0.6);
+  // Cobweb in the corner.
+  ctx.strokeStyle = 'rgba(235,235,255,0.35)'; ctx.lineWidth = 0.025;
+  const cx = -4.4, cy = 6.6;
+  for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 12; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 3, cy + Math.sin(a) * 3); ctx.stroke(); }
+  for (let r = 0.6; r < 3; r += 0.5) { ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 12; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } ctx.stroke(); }
+  // Flower pot.
+  ctx.beginPath(); ctx.moveTo(2.4, 0); ctx.lineTo(4.4, 0); ctx.lineTo(4.8, 1.6); ctx.lineTo(2, 1.6); ctx.closePath(); inked(ctx, '#c4623a', 0.07);
+  ctx.beginPath(); ctx.rect(1.9, 1.5, 3, 0.35); inked(ctx, '#d6754a', 0.06);
+  for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(3.4, 1.85); ctx.rotate((i - 2) * 0.45); ctx.beginPath(); ctx.ellipse(0, 0.9, 0.25, 0.9, 0, 0, Math.PI * 2); inked(ctx, '#3f8a46', 0.05); ctx.restore(); }
+  ellipse(ctx, 3.4, 3.6, 0.7, 0.7, '#f2c84b'); ellipse(ctx, 3.4, 3.6, 0.3, 0.3, '#8a4b1f');
+  slab(ctx, '#2a1d16', '#7a5236', '#9c6c47');
+  ctx.fillStyle = 'rgba(20,12,8,0.6)';
+  for (let i = 1; i < 5; i++) ctx.fillRect(-25, -i * 0.6 - 0.3, 50, 0.05);
+  for (let i = 0; i < 9; i++) ctx.fillRect(SLAB_X + 0.45 + i * 0.95, -0.28, 0.03, 0.2);
+  for (const x of edgesX) { ctx.beginPath(); ctx.rect(x - 0.12, 0, 0.24, 1.3); inked(ctx, '#5a3a26', 0.05); }
+}
+function porchFore(ctx) {
+  layerTx(ctx, 1.35);
+  ctx.fillStyle = '#120c10';
+  for (let i = 0; i < 12; i++) ctx.fillRect(-14 + i * 2.4, -3, 0.35, 1.4);
+  ctx.fillRect(-15, -1.75, 30, 0.22);
+}
+
+// 6. Frosty windowsill: snow outside the glass, a cactus and a candle inside.
+function frostBack(ctx, time) {
+  skyGrad(ctx, '#8fbde3', '#c6e1f5', '#eef7ff');
+  layerTx(ctx, 0.1);
+  for (let i = 0; i < 14; i++) {
+    const x = -12 + i * 1.9 + hash(i + 800), h = 1.6 + hash(i + 810) * 1.6;
+    ctx.beginPath(); ctx.moveTo(x - h * 0.4, 0.6); ctx.lineTo(x, 0.6 + h); ctx.lineTo(x + h * 0.4, 0.6); ctx.closePath(); ctx.fillStyle = '#7d9fbd'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - h * 0.13, 0.6 + h * 0.67); ctx.lineTo(x, 0.6 + h); ctx.lineTo(x + h * 0.13, 0.6 + h * 0.67); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+  }
+  ctx.fillStyle = '#f5fbff'; ctx.fillRect(-20, 0, 40, 0.75);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); // snowfall
+  for (let i = 0; i < 46; i++) {
+    const sp = 0.12 + hash(i + 820) * 0.12, y = ((hash(i + 830) + time * sp) % 1) * GROUND;
+    const x = ((hash(i + 840) * W + Math.sin(time + i) * 10 - cam.x * cam.ppu * 0.15) % W + W) % W;
+    ctx.beginPath(); ctx.arc(x, y, 1.2 + hash(i + 850) * 2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+  }
+  layerTx(ctx, 0.3);
+  const fg = ctx.createLinearGradient(0, 0, 0, 1.4); fg.addColorStop(0, 'rgba(255,255,255,0.85)'); fg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = fg; ctx.fillRect(-20, 0, 40, 1.4);
+  ctx.fillStyle = '#efe6d8'; ctx.strokeStyle = INK; ctx.lineWidth = 0.06;
+  for (const x of [-9.5, -3.2, 3.2, 9.5]) { ctx.fillRect(x - 0.3, 0, 0.6, 12); ctx.strokeRect(x - 0.3, 0, 0.6, 12); }
+  ctx.fillRect(-20, 4.3, 40, 0.45); ctx.strokeRect(-20, 4.3, 40, 0.45);
+  layerTx(ctx, 0.6);
+  // Cactus in a pot.
+  roundRect(ctx, -3.6, 1.2, 0.9, 2.8, 0.45); inked(ctx, '#3f9a55', 0.07);
+  roundRect(ctx, -4.4, 2.2, 0.55, 1.2, 0.27); inked(ctx, '#3f9a55', 0.06);
+  roundRect(ctx, -2.45, 2.6, 0.55, 1, 0.27); inked(ctx, '#3f9a55', 0.06);
+  ctx.fillStyle = '#e8f5e0'; for (let i = 0; i < 8; i++) ctx.fillRect(-3.35 + (i % 2) * 0.4, 1.5 + i * 0.3, 0.03, 0.12);
+  ctx.beginPath(); ctx.moveTo(-4.3, 0); ctx.lineTo(-2, 0); ctx.lineTo(-1.7, 1.3); ctx.lineTo(-4.6, 1.3); ctx.closePath(); inked(ctx, '#c4623a', 0.07);
+  // Candle.
+  ctx.beginPath(); ctx.rect(2.6, 0, 0.8, 2); inked(ctx, '#fbf6ea', 0.06);
+  const fl = Math.sin(time * 13) * 0.04;
+  ctx.beginPath(); ctx.moveTo(3, 2.05); ctx.quadraticCurveTo(3.3 + fl, 2.35, 3 + fl, 2.75); ctx.quadraticCurveTo(2.7 + fl, 2.35, 3, 2.05); ctx.fillStyle = '#ffb02e'; ctx.fill();
+  ellipse(ctx, 3, 2.3, 0.12, 0.2, '#fff3c4');
+  const [gx, gy] = [W / 2 + (3 - cam.x * 0.6) * cam.ppu, GROUND - 2.4 * cam.ppu];
+  glow(ctx, gx, gy, cam.ppu * 1.6, '255,190,90', 0.35);
+  slab(ctx, '#e3dacb', '#ffffff', '#f2ede4');
+  ctx.fillStyle = 'rgba(120,110,95,0.25)'; ctx.fillRect(-25, -0.55, 50, 0.08);
+  for (const x of edgesX) { roundRect(ctx, x - 0.22, 0, 0.44, 0.44, 0.08); inked(ctx, 'rgba(190,230,255,0.9)', 0.05); }
+}
+function frostFore(ctx) {
+  layerTx(ctx, 1.35);
+  ctx.fillStyle = '#c42d36'; ctx.fillRect(-16, -2.6, 32, 0.85);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.06; ctx.beginPath();
+  for (let x = -16; x < 16; x += 0.4) { ctx.lineTo(x, -2.05); ctx.lineTo(x + 0.2, -2.3); }
+  ctx.stroke();
+}
+
+// 7. The worm's burrow (boss stage): underground, roots and glowing fungus.
+function burrowBack(ctx, time) {
+  skyGrad(ctx, '#1a0f14', '#2c1a1c', '#3d2620');
+  layerTx(ctx, 0.15);
+  ['#3a2420', '#4a2e24', '#2e1c1c', '#46301f'].forEach((c, i) => {
+    ctx.beginPath(); ctx.moveTo(-30, 0);
+    for (let x = -30; x <= 30; x += 1) ctx.lineTo(x, 1.4 + i * 1.6 + Math.sin(x * 0.35 + i * 2) * 0.35);
+    ctx.lineTo(30, 0); ctx.closePath(); ctx.fillStyle = c; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+  });
+  layerTx(ctx, 0.3);
+  [[-6, 3.2, 1.1], [4.5, 4.4, 0.8], [9, 2, 1.3], [-11, 1.6, 0.9]].forEach(([x, y, r]) => { // old tunnels
+    ellipse(ctx, x, y, r * 2.2, r * 1.7, '#5a3a2c'); ellipse(ctx, x, y - 0.06, r * 1.8, r * 1.35, '#0c0608');
+  });
+  ctx.strokeStyle = '#a58c6a'; ctx.lineWidth = 0.08; ctx.beginPath(); // a fossil shell
+  for (let a = 0; a < 14; a += 0.2) { const r = 0.05 * a; ctx.lineTo(1 + Math.cos(a) * r, 5.4 + Math.sin(a) * r); }
+  ctx.stroke();
+  for (let i = 0; i < 16; i++) ellipse(ctx, -14 + hash(i + 900) * 28, 0.5 + hash(i + 910) * 6, 0.25 + hash(i + 920) * 0.3, 0.18, '#6d5545');
+  layerTx(ctx, 0.6);
+  ctx.strokeStyle = '#6b4a32'; ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i++) { // dangling roots
+    const x = -12 + i * 3 + hash(i + 930), len = 2 + hash(i + 940) * 2.5, sw = Math.sin(time * 0.8 + i) * 0.12;
+    ctx.lineWidth = 0.14; ctx.beginPath(); ctx.moveTo(x, 9); ctx.quadraticCurveTo(x + 0.4, 9 - len * 0.5, x + sw, 9 - len); ctx.stroke();
+    ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(x + 0.2, 9 - len * 0.4); ctx.lineTo(x + 0.7, 9 - len * 0.65); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  for (let i = 0; i < 7; i++) { // glowing mushrooms
+    const x = -11 + i * 3.6 + hash(i + 950), h = 0.4 + hash(i + 960) * 0.6, p = 0.6 + 0.4 * Math.sin(time * 2 + i);
+    ellipse(ctx, x, h, 1.6, 1.2, `rgba(95,242,224,${0.12 * p})`);
+    ctx.fillStyle = '#d8f0e8'; ctx.fillRect(x - 0.06, 0, 0.12, h);
+    ctx.beginPath(); ctx.ellipse(x, h, 0.36, 0.22, 0, 0, Math.PI); ctx.fillStyle = `rgba(95,242,224,${0.7 + 0.3 * p})`; ctx.fill();
+  }
+  slab(ctx, '#2a1812', '#5a3a28', '#7a5236');
+  for (let i = 0; i < 12; i++) ellipse(ctx, -12 + hash(i + 970) * 24, -0.6 - hash(i + 980) * 1.8, 0.22, 0.13, '#4a3226');
+  for (const x of edgesX) {
+    ellipse(ctx, x, 0.5, 1, 0.8, 'rgba(95,242,224,0.15)');
+    ctx.fillStyle = '#d8f0e8'; ctx.fillRect(x - 0.06, 0, 0.12, 0.5);
+    ctx.beginPath(); ctx.ellipse(x, 0.5, 0.3, 0.2, 0, 0, Math.PI); ctx.fillStyle = '#5ff2e0'; ctx.fill();
+  }
+}
+function burrowFore(ctx, time) {
+  layerTx(ctx, 1.35);
+  ctx.fillStyle = '#140a0a';
+  for (let i = 0; i < 10; i++) ellipse(ctx, -12 + i * 2.7 + hash(i + 990), -2.3, 1.4, 0.7, '#140a0a');
+  for (let i = 0; i < 10; i++) { // drifting dust
+    const x = -6 + hash(i + 995) * 12 + Math.sin(time * 0.3 + i) * 0.5, y = 0.5 + ((hash(i + 998) * 5 + time * 0.1) % 5);
+    ellipse(ctx, x, y, 0.04, 0.04, 'rgba(255,230,190,0.5)');
+  }
+}
+
+const STAGES = [
+  { id: 'garden', name: 'Garden at golden hour', back: gardenBack, fore: ctx => grassFore(ctx, '#1e7a2a') },
+  { id: 'kitchen', name: 'Midnight kitchen', back: kitchenBack, fore: kitchenFore },
+  { id: 'puddle', name: 'Rainy puddle', back: puddleBack, fore: puddleFore },
+  { id: 'picnic', name: 'Picnic blanket', back: picnicBack, fore: picnicFore },
+  { id: 'porch', name: 'Porch light', back: porchBack, fore: porchFore },
+  { id: 'frost', name: 'Frosty windowsill', back: frostBack, fore: frostFore },
+  { id: 'burrow', name: "The worm's burrow", back: burrowBack, fore: burrowFore, boss: true },
+];
+const FIGHT_STAGES = STAGES.filter(s => !s.boss);
+const stageById = id => STAGES.find(s => s.id === id) || STAGES[0];
+function drawStage(ctx, time) { stageById(fight.stage).back(ctx, time); }
+function drawForeground(ctx, time) { stageById(fight.stage).fore(ctx, time); }
+
+// ---------- Giant Worm drawing: a segmented body rising out of a hole ----------
+const WORM_COL = [0.86, 0.52, 0.52], WORM_BAND = [0.92, 0.62, 0.4];
+function wormPose(f, time) {
+  let hx = 0.25, hy = 1.95 + Math.sin(time * 1.6) * 0.08, sink = 0, open = 0.25 + 0.1 * Math.sin(time * 2);
+  const fr = f.frame || 0, ease = k => k * k * (3 - 2 * k);
+  if (f.state === S.Walk) { hy += Math.sin(time * 5) * 0.08; hx += Math.sin(time * 2.5) * 0.1; }
+  else if (f.state === S.Attack && f.move) {
+    const m = f.move, st = f.effStartup || m.startup;
+    const pull = m.constrict ? [-0.2, 2.3] : [-0.55, 3.2], hit = m.constrict ? [1.7, 0.95] : [1.9, 0.45];
+    if (fr < st) {
+      const k = ease(fr / st);
+      hx = lerp(0.25, pull[0], k); hy = lerp(1.95, pull[1], k); open = k;
+      if (k > 0.7) hx += Math.sin(time * 45) * 0.04; // trembles just before it strikes
+    } else if (fr < st + m.active) {
+      const k = (fr - st) / m.active;
+      hx = lerp(pull[0], hit[0], k); hy = lerp(pull[1], hit[1], k); open = 0.9;
+    } else {
+      const k = ease(clamp((fr - st - m.active) / m.recovery, 0, 1));
+      hx = lerp(hit[0], 0.25, k); hy = lerp(hit[1], 1.95, k); open = 0.2;
+    }
+  } else if (f.state === S.Hitstun) { hx = -0.15; hy = 1.75; open = 0.8; }
+  else if (f.state === S.KO) { const k = ease(clamp(fr / 40, 0, 1)); hx = lerp(0.25, 1.7, k); hy = lerp(1.95, 0.4, k); open = 0.5; }
+  else if (f.state === S.Victory) { sink = ease(clamp(fr / 110, 0, 1)) * 3.4; open = 0.1; }
+  if (f.opp && f.opp.squeeze > 0) { hx = (f.opp.x - f.x) * f.facing + 0.15; hy = 1.45; open = 0.35; }
+  return { hx, hy, sink, open };
+}
+function drawWorm(ctx, f, time, opts) {
+  opts = opts || {};
+  const P = wormPose(f, time);
+  let T = [1, 1, 1];
+  if (f.flash > 0) T = [2.2, 2.2, 2.2];
+  if (opts.silhouette) T = [0.3, 0.34, 0.31];
+  if (f.state === S.KO) T = [0.8, 0.75, 0.75];
+  ctx.save();
+  ctx.scale(f.facing, 1);
+  if (!opts.noShadow) ellipse(ctx, P.hx * 0.4, 0.02, 2.4, 0.2, 'rgba(0,0,0,0.3)');
+  // The hole it comes out of.
+  ellipse(ctx, -1.7, 0.02, 1.5, 0.36, '#5a3a28'); ellipse(ctx, -1.7, 0.02, 1.15, 0.24, '#0c0608');
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-8, 0, 16, 12); ctx.clip();
+  ctx.translate(0, -P.sink);
+  // Spine: a cubic curve from the hole to the head.
+  const p0 = [-1.7, -0.4], p1 = [-1.6, P.hy * 0.9 + 0.6], p2 = [P.hx - 0.9, P.hy + 0.5], p3 = [P.hx, P.hy];
+  const at = t => { const u = 1 - t; return [0, 1].map(i => u * u * u * p0[i] + 3 * u * u * t * p1[i] + 3 * u * t * t * p2[i] + t * t * t * p3[i]); };
+  const N = 18;
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1), [x, y] = at(t);
+    const r = (0.32 + 0.14 * Math.sin(Math.PI * Math.min(1, t * 1.15))) * (1 + 0.07 * Math.sin(t * 14 - time * 6));
+    const band = t > 0.62 && t < 0.76, col = band ? WORM_BAND : WORM_COL;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(col, T); ctx.fill(); ctx.lineWidth = 0.05; ctx.strokeStyle = INK; ctx.stroke();
+    ellipse(ctx, x - r * 0.25, y + r * 0.35, r * 0.9, r * 0.35, 'rgba(255,255,255,0.18)');
+  }
+  // Head: mouth ringed with teeth, two small angry eyes.
+  const [hx, hy] = p3, R = 0.5;
+  let dx = p3[0] - p2[0], dy = p3[1] - p2[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  const nx = -dy, ny = dx; // "up" relative to the head
+  ctx.beginPath(); ctx.arc(hx, hy, R, 0, Math.PI * 2); ctx.fillStyle = rgba(WORM_COL, T); ctx.fill(); ctx.lineWidth = 0.06; ctx.strokeStyle = INK; ctx.stroke();
+  ellipse(ctx, hx - 0.12, hy + 0.2, 0.5, 0.2, 'rgba(255,255,255,0.22)');
+  const mx = hx + dx * R * 0.62, my = hy + dy * R * 0.62, mr = 0.1 + 0.2 * P.open;
+  ctx.beginPath(); ctx.ellipse(mx, my, mr * 0.7, mr, Math.atan2(dy, dx), 0, Math.PI * 2); ctx.fillStyle = '#3a0a14'; ctx.fill(); ctx.lineWidth = 0.05; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = '#fff6e0';
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2, cx = mx + Math.cos(a) * mr * 0.75, cy = my + Math.sin(a) * mr * 0.95;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 0.05, cy + Math.sin(a) * 0.05); ctx.lineTo(cx - Math.sin(a) * 0.035, cy + Math.cos(a) * 0.035); ctx.lineTo(cx + Math.sin(a) * 0.035, cy - Math.cos(a) * 0.035); ctx.fill();
+  }
+  if (f.state !== S.KO) {
+    for (const k of [0, 1]) {
+      const ex = hx + nx * R * 0.5 + dx * (0.05 - k * 0.22), ey = hy + ny * R * 0.5 + dy * (0.05 - k * 0.22);
+      ellipse(ctx, ex, ey, 0.2, 0.2, INK); ellipse(ctx, ex, ey, 0.15, 0.15, '#fff');
+      ellipse(ctx, ex + dx * 0.04, ey + dy * 0.04, 0.07, 0.07, INK);
+      ctx.beginPath(); ctx.moveTo(ex - dx * 0.12 + nx * 0.14, ey - dy * 0.12 + ny * 0.14); ctx.lineTo(ex + dx * 0.12 + nx * 0.08, ey + dy * 0.12 + ny * 0.08);
+      ctx.lineWidth = 0.05; ctx.strokeStyle = INK; ctx.stroke();
+    }
+  } else {
+    for (const k of [0, 1]) { // X eyes
+      const ex = hx + nx * R * 0.5 - dx * k * 0.22, ey = hy + ny * R * 0.5 - dy * k * 0.22;
+      ctx.beginPath(); ctx.moveTo(ex - 0.08, ey - 0.08); ctx.lineTo(ex + 0.08, ey + 0.08); ctx.moveTo(ex - 0.08, ey + 0.08); ctx.lineTo(ex + 0.08, ey - 0.08);
+      ctx.lineWidth = 0.05; ctx.strokeStyle = INK; ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // Front lip of the hole, over the body.
+  ctx.beginPath(); ctx.ellipse(-1.7, 0.02, 1.5, 0.36, 0, Math.PI, Math.PI * 2); ctx.lineWidth = 0.16; ctx.strokeStyle = '#6d4a32'; ctx.stroke();
+  ctx.restore();
+}
+// Coils wrapped around a fighter held by Constrict (drawn over the fighter).
+function drawCoil(ctx, f, time) {
+  const sq = 1 - 0.08 * Math.sin(time * 9);
+  for (const y of [0.5, 0.95]) {
+    ctx.beginPath(); ctx.ellipse(f.x, y, 0.55 * sq, 0.18, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 0.3; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.lineWidth = 0.22; ctx.strokeStyle = rgba(WORM_COL); ctx.stroke();
+  }
+}
+const drawFighter = (ctx, f, time, opts) => (f.data.boss ? drawWorm : drawBug)(ctx, f, time, opts);
 
 function drawProjectiles(ctx, time) {
   for (const p of fight.projectiles) {
@@ -1909,18 +2375,19 @@ function renderFight(dt, time) {
       if (dashing && dt > 0) { f.trail.push(f.x); if (f.trail.length > 4) f.trail.shift(); } else if (f.trail.length) f.trail.shift();
       f.trail.forEach((x, j) => {
         cam.worldTx(ctx); ctx.translate(x, 0); ctx.globalAlpha = 0.12 + j * 0.06;
-        drawBug(ctx, f, time, { ghost: f.isPlayer ? [0.6, 1.4, 0.9] : [1.5, 0.7, 0.6], noShadow: true });
+        drawFighter(ctx, f, time, { ghost: f.isPlayer ? [0.6, 1.4, 0.9] : [1.5, 0.7, 0.6], noShadow: true });
         ctx.globalAlpha = 1;
       });
       cam.worldTx(ctx); ctx.translate(f.x, 0);
-      drawBug(ctx, f, time);
+      drawFighter(ctx, f, time);
       if (f.flash > 0 && dt > 0) f.flash--;
     }
+    if (fight.player.squeeze > 0) { cam.worldTx(ctx); drawCoil(ctx, fight.player, time); }
     cam.worldTx(ctx);
     drawProjectiles(ctx, time);
     drawFx(ctx);
   }
-  drawForeground(ctx);
+  drawForeground(ctx, time);
   drawHud(ctx, dt);
 }
 
@@ -1944,6 +2411,7 @@ const input = {
   select(i) { this.selected = i; cardEls.forEach((el, j) => el.classList.toggle('sel', j === i)); },
   send(cmd) {
     if (!this.player || fight.phase === Phase.Inactive || paused) return;
+    if (this.player.squeeze > 0) { this.player.squeeze = Math.max(1, this.player.squeeze - SQUEEZE_MASH); this.flashFeedback('Mash to break free!', '#ffb4a0'); return; }
     if (cmd >= C.PL && cmd <= C.KH && this.player.normalCd > BUFFER_FRAMES) this.flashFeedback('Cooling down · swipe!', '#f2b33d');
     this.player.buffer(cmd);
   },
@@ -1951,6 +2419,7 @@ const input = {
   releaseBlock() { this.setBlock(false); keysDown.delete('block'); },
   traced(shape) {
     if (!this.player) return;
+    if (this.player.squeeze > 0) { this.send(C.SA); return; }
     if (shape === G.None) { this.flashFeedback('Try again', '#ff9a80'); sfx.bad(); return; }
     for (let i = 0; i < 3; i++) {
       const m = this.moves[i]; if (!m || m.gesture !== shape) continue;
@@ -2141,6 +2610,8 @@ const BUG_META = {
   'Grasshopper': ['rare', 0], 'Pill Bug': ['super', 0], 'Hornet': ['epic', 36], 'Firefly': ['mythic', 64], 'Scorpion': ['legendary', 110],
 };
 const MAX_LV = 7, POWER_STEP = 0.06, BOX_WINS = 3, TUTORIAL_REWARD = 50;
+// Boss fight rewards: a base, plus a share for the damage dealt, plus a bonus (and a Bug Box) for beating it.
+const BOSS_COINS = 20, BOSS_DMG_COINS = 80, BOSS_WIN_COINS = 120, BOSS_XP = 20, BOSS_XP_WIN = 60;
 function today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
 function freshSave() { return { v: 1, coins: 150, xp: 0, level: 1, trophies: {}, lv: {}, sel: 'Ant', daily: '', box: 0, boxes: 0, wins: 0, sound: true, train: { meter: 'full', act: 'stand' } }; }
 function loadSave() {
@@ -2250,6 +2721,21 @@ const Meta = {
     persist();
     return { before, dT, coins, xp, levelUps, boxEarned, unlocked };
   },
+  // Boss fights: every BOSS_EVERY ranked fights (save.bossCount, optional, defaults to 0).
+  bossIn: () => Math.max(0, BOSS_EVERY - (save.bossCount || 0)),
+  bossDue: () => Meta.bossIn() === 0,
+  countBossFight() { save.bossCount = Math.min(BOSS_EVERY, (save.bossCount || 0) + 1); persist(); },
+  bossResult(defeated, frac) {
+    const before = { trophies: Meta.trophies(chosen), total: Meta.total(), level: save.level, xp: save.xp, coins: save.coins, box: save.box };
+    const coins = BOSS_COINS + Math.round(BOSS_DMG_COINS * clamp(frac, 0, 1)) + (defeated ? BOSS_WIN_COINS : 0), xp = defeated ? BOSS_XP_WIN : BOSS_XP;
+    save.coins += coins; save.xp += xp;
+    let levelUps = 0;
+    while (save.xp >= Meta.xpNeed(save.level)) { save.xp -= Meta.xpNeed(save.level); save.level++; levelUps++; save.coins += 100; }
+    if (defeated) { save.boxes++; save.bossWins = (save.bossWins || 0) + 1; }
+    save.bossCount = 0;
+    persist();
+    return { before, dT: 0, coins, xp, levelUps, boxEarned: defeated, unlocked: [] };
+  },
   openBox() { if (save.boxes <= 0) return 0; save.boxes--; const c = 60 + Math.floor(Math.random() * 10) * 10; save.coins += c; persist(); return c; },
   // Tutorial reward is paid once, and only for finishing it (skipping still marks it done).
   finishTutorial(completed) {
@@ -2284,14 +2770,17 @@ const DEMO_MODE = location.hash === '#demo';
 let chosen = ROSTER.find(b => b.name === save.sel) || ROSTER[0];
 if (!Meta.unlocked(chosen)) chosen = ROSTER[0];
 let viewing = chosen, lastCpu = ROSTER[1], paused = false, resState = S.Victory;
-let mode = 'ranked'; // 'ranked' | 'training' | 'arcade'
+let mode = 'ranked'; // 'ranked' | 'training' | 'arcade' | 'tutorial' | 'boss'
+let nextStage = 'garden';
+const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // Arcade: 6 fights in a row, getting harder, Mantis as the final boss. One loss ends the run.
 const ARCADE_LEN = 6, ARCADE_PRIZE = 300;
 let arcade = null;
 function startArcade() {
   const pool = ROSTER.filter(b => b.name !== 'Mantis');
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  arcade = { ladder: [...pool.slice(0, ARCADE_LEN - 1), ROSTER.find(b => b.name === 'Mantis')], rung: 0, over: false };
+  const stages = shuffled(FIGHT_STAGES);
+  arcade = { ladder: [...pool.slice(0, ARCADE_LEN - 1), ROSTER.find(b => b.name === 'Mantis')], stages: Array.from({ length: ARCADE_LEN }, (_, i) => stages[i % stages.length].id), rung: 0, over: false };
   mode = 'arcade'; beginMatch();
 }
 function arcadeStep(won) {
@@ -2338,6 +2827,7 @@ function refreshHome() {
   $('boxDot').hidden = save.boxes <= 0; $('boxDot').textContent = save.boxes;
   $('boxBtn').classList.toggle('glow', save.boxes > 0);
   $('soundLabel').textContent = sfx.on ? 'SOUND' : 'MUTED';
+  $('playBtn').textContent = Meta.bossDue() ? 'BOSS FIGHT!' : 'FIGHT!'; $('playBtn').classList.toggle('boss', Meta.bossDue());
   $('soundBtn').querySelector('.ico').innerHTML = ICONS[sfx.on ? 'sound' : 'mute'];
 }
 function showRoster() {
@@ -2385,16 +2875,21 @@ function showDetail() {
 // CPU strength for the current mode.
 function cpuFor() {
   if (mode === 'training' || mode === 'tutorial') return { cLv: Meta.lv(chosen), ai: 1 };
+  if (mode === 'boss') return { cLv: Meta.lv(chosen), ai: 0 };
   if (mode === 'arcade') return { cLv: clamp(Meta.lv(chosen) + Math.floor(arcade.rung / 2), 1, MAX_LV), ai: clamp(arcade.rung, 0, 4) };
   return { cLv: Meta.cpuLevel(chosen), ai: Meta.aiLevel(chosen) };
 }
 function beginMatch() {
   show(null); $('result').hidden = true;
-  lastCpu = mode === 'arcade' ? arcade.ladder[arcade.rung] : ROSTER[Math.floor(Math.random() * ROSTER.length)];
+  lastCpu = mode === 'boss' ? WORM : mode === 'arcade' ? arcade.ladder[arcade.rung] : ROSTER[Math.floor(Math.random() * ROSTER.length)];
+  nextStage = mode === 'boss' ? 'burrow' : mode === 'training' || mode === 'tutorial' ? 'garden'
+    : mode === 'arcade' ? arcade.stages[arcade.rung] : FIGHT_STAGES[Math.floor(Math.random() * FIGHT_STAGES.length)].id;
+  $('vsStage').textContent = stageById(nextStage).name;
   $('vsPName').textContent = chosen.name.toUpperCase(); $('vsCName').textContent = lastCpu.name.toUpperCase();
-  $('vsPLv').textContent = `YOU · LV ${Meta.lv(chosen)}`; $('vsCLv').textContent = mode === 'training' || mode === 'tutorial' ? 'DUMMY' : `CPU · LV ${cpuFor().cLv}`;
+  $('vsPLv').textContent = `YOU · LV ${Meta.lv(chosen)}`; $('vsCLv').textContent = mode === 'training' || mode === 'tutorial' ? 'DUMMY' : mode === 'boss' ? 'BOSS' : `CPU · LV ${cpuFor().cLv}`;
   $('vsTag').textContent = mode === 'tutorial' ? 'How to play · 4 quick steps'
     : mode === 'training' ? 'Training · no clock, no rewards · press II to leave'
+    : mode === 'boss' ? 'BOSS FIGHT · beat it up before it burrows away'
     : mode === 'arcade' ? (arcade.rung === ARCADE_LEN - 1 ? 'ARCADE · FINAL BOSS' : `ARCADE · FIGHT ${arcade.rung + 1} OF ${ARCADE_LEN}`)
     : `${chosen.tagline} vs ${lastCpu.tagline.toLowerCase()}`;
   vsEl.hidden = false; sfx.init(); sfx.fight();
@@ -2405,7 +2900,7 @@ function startFromVs() {
   if (vsEl.hidden) return;
   clearTimeout(vsTimer); vsEl.hidden = true;
   const o = cpuFor();
-  fight.startMatch(chosen, lastCpu, { pLv: Meta.lv(chosen), cLv: o.cLv, ai: o.ai, dummy: mode === 'training' ? save.train : mode === 'tutorial' ? tut.opts : null });
+  fight.startMatch(chosen, lastCpu, { pLv: Meta.lv(chosen), cLv: o.cLv, ai: o.ai, dummy: mode === 'training' ? save.train : mode === 'tutorial' ? tut.opts : null, boss: mode === 'boss', stage: nextStage });
   input.bind(fight.player);
   $('trainBar').hidden = mode !== 'training'; refreshTrainBar();
   fight.onEvent = mode === 'tutorial' ? tutEvent : null;
@@ -2421,14 +2916,16 @@ function drawVs(time) {
 fight.onMatchEnd = won => {
   pauseBtn.hidden = true;
   if (DEMO_MODE) { setTimeout(() => { chosen = ROSTER[Math.floor(Math.random() * ROSTER.length)]; beginMatch(); }, 1500); return; }
-  const r = Meta.matchResult(chosen, won, fight.perfects);
+  const r = mode === 'boss' ? Meta.bossResult(won, fight.bossDamage / fight.cpu.maxHealth) : Meta.matchResult(chosen, won, fight.perfects);
+  if (mode === 'ranked') Meta.countBossFight();
   if (mode === 'arcade') arcadeStep(won);
   setTimeout(() => showResult(won, r), 400);
 };
 function showResult(won, r) {
-  show('result'); resState = won ? S.Victory : S.Hitstun;
-  const t = $('resTitle'); t.textContent = won ? 'VICTORY!' : 'DEFEAT'; t.className = won ? 'win' : 'lose';
-  $('resSub').textContent = `${chosen.name} vs ${lastCpu.name} · ${fight.pWins}–${fight.cWins}`;
+  const boss = mode === 'boss';
+  show('result'); resState = won ? S.Victory : boss ? S.Idle : S.Hitstun;
+  const t = $('resTitle'); t.textContent = boss ? (won ? 'WORM DOWN!' : 'IT GOT AWAY!') : won ? 'VICTORY!' : 'DEFEAT'; t.className = won ? 'win' : 'lose';
+  $('resSub').textContent = boss ? `${chosen.name} dealt ${fmt(fight.bossDamage)} damage to the ${lastCpu.name}` : `${chosen.name} vs ${lastCpu.name} · ${fight.pWins}–${fight.cWins}`;
   tween($('resTro'), r.before.trophies, Meta.trophies(chosen), 900);
   const dt = $('resTroD'); dt.textContent = (r.dT >= 0 ? '+' : '') + r.dT; dt.className = 'delta' + (r.dT < 0 ? ' neg' : '');
   $('resLevel').textContent = save.level; $('resXpD').textContent = `+${r.xp} XP`;
@@ -2448,7 +2945,11 @@ function showResult(won, r) {
       : a.over ? `RUN OVER · ${a.rung}/${ARCADE_LEN} CLEARED · BEST ${save.arcadeBest}`
       : `NEXT: ${nextName}${a.rung === ARCADE_LEN - 1 ? ' (BOSS)' : ''}`);
   }
-  $('againBtn').textContent = mode !== 'arcade' ? 'FIGHT AGAIN' : (arcade.over ? 'NEW RUN' : 'NEXT FIGHT');
+  if (boss) notes.unshift(won ? `BOSS BONUS +${BOSS_WIN_COINS} COINS + BUG BOX` : `${Math.round(100 * fight.bossDamage / fight.cpu.maxHealth)}% OF ITS HEALTH · BEAT IT FOR A BUG BOX`);
+  if (mode === 'ranked') notes.push(Meta.bossDue() ? 'WORM BOSS NEXT!' : `WORM BOSS IN ${Meta.bossIn()} ${Meta.bossIn() === 1 ? 'FIGHT' : 'FIGHTS'}`);
+  const again = $('againBtn'), bossNext = (mode === 'ranked' || boss) && Meta.bossDue();
+  again.textContent = mode === 'arcade' ? (arcade.over ? 'NEW RUN' : 'NEXT FIGHT') : bossNext ? 'BOSS FIGHT!' : 'FIGHT AGAIN';
+  again.classList.toggle('boss', bossNext);
   $('resNote').textContent = notes.join(' · ');
   if (won) { sfx.ok(); setTimeout(() => sfx.ok(), 250); } else sfx.bad();
 }
@@ -2467,7 +2968,7 @@ function crackBox() {
 $('crate').addEventListener('click', crackBox);
 $('crate').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') crackBox(); });
 $('boxCollect').addEventListener('click', () => { $('boxModal').hidden = true; refreshHome(); if (save.boxes > 0) openBoxModal(); });
-$('playBtn').addEventListener('click', () => { sfx.init(); mode = 'ranked'; beginMatch(); });
+$('playBtn').addEventListener('click', () => { sfx.init(); mode = Meta.bossDue() ? 'boss' : 'ranked'; beginMatch(); });
 $('trainBtn').addEventListener('click', () => { sfx.init(); mode = 'training'; beginMatch(); });
 // ---------- First-time tutorial: 4 steps in a real fight against a dummy ----------
 const TUT_STEPS = [
@@ -2532,7 +3033,11 @@ $('upgradeBtn').addEventListener('click', () => {
 });
 $('selectBtn').addEventListener('click', () => { if (!Meta.unlocked(viewing)) return; chosen = viewing; save.sel = chosen.name; persist(); showHome(); });
 $('homeBtn').addEventListener('click', showHome);
-$('againBtn').addEventListener('click', () => { sfx.init(); if (mode === 'arcade' && arcade.over) startArcade(); else beginMatch(); });
+$('againBtn').addEventListener('click', () => {
+  sfx.init();
+  if (mode === 'ranked' || mode === 'boss') mode = Meta.bossDue() ? 'boss' : 'ranked';
+  if (mode === 'arcade' && arcade.over) startArcade(); else beginMatch();
+});
 $('arcadeBtn').addEventListener('click', () => { sfx.init(); startArcade(); });
 pauseBtn.addEventListener('click', () => setPaused(true));
 $('resumeBtn').addEventListener('click', () => setPaused(false));
@@ -2557,6 +3062,7 @@ function drawPortrait(cv, b, silhouette, w, h, facing, time, state, pedestal) {
     ctx.beginPath(); ctx.ellipse(0.1 * (facing || 1), -0.02, 0.85, 0.2, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(10,10,18,0.35)'; ctx.fill(); ctx.lineWidth = 0.05; ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.stroke();
   }
+  if (b.boss) { ctx.scale(0.55, 0.55); ctx.translate(0.6 * f.facing, 0); drawWorm(ctx, f, time || 0, { silhouette, noShadow: !!pedestal }); return; }
   drawBug(ctx, f, time || 0, { silhouette, noShadow: !!pedestal });
 }
 
@@ -2603,5 +3109,5 @@ if (DEMO_MODE) beginMatch(); else if (!save.tutorialDone) startTutorial(); else 
 if (!DEMO_MODE) cloud.init();
 requestAnimationFrame(frame);
 window.BF = { fight, ROSTER, recognize, KEYPOINTS, G, input, Meta, save, showRoster, showDetail, showResult, openBoxModal, showHome, mode: () => mode, arcade: () => arcade,
-  tut: () => tut, startTutorial, cloud, progressScore, TEMPLATES, CHARGE_SHAPES, TAP_SHAPES, CLOSED_SHAPES, GESTURE_NAMES, resample, setChosen: b => { chosen = b; } };
+  tut: () => tut, startTutorial, cloud, progressScore, TEMPLATES, CHARGE_SHAPES, TAP_SHAPES, CLOSED_SHAPES, GESTURE_NAMES, resample, setChosen: b => { chosen = b; }, WORM, STAGES, renderFight, nextStage: () => nextStage };
 </script>

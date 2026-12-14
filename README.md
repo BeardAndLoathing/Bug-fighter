@@ -14,6 +14,12 @@ ahead of it: 15 bugs and the new input types below exist only in the browser ver
 - Punch/kick cooldown (browser only): every punch or kick puts all four buttons on a shared cooldown that grows with
   the venom meter, from 0.2 s when empty to 3.5 s when full, so a full meter pushes you toward the swipe specials.
   Specials and supers ignore it, and a weak-to-strong combo cancel still works. Tune it with `NORMAL_CD_*`.
+- Stages (browser only): each fight picks an arena: Garden at golden hour, Midnight kitchen, Rainy puddle, Picnic blanket,
+  Porch light and Frosty windowsill. Arcade runs use each once. Training and the tutorial stay in the garden. See `STAGES`.
+- Worm boss (browser only): every 5 ranked fights (`BOSS_EVERY`), FIGHT! turns into BOSS FIGHT! against the Giant Worm in
+  its burrow. It's one 90-second round against a slow worm with a huge health bar. It attacks rarely (Body Slam, armored; and
+  Constrict, an unblockable grab you mash any button or swipe to break out of) and can't KO you. Beat it for a coin bonus and
+  a Bug Box; if time runs out it burrows away and you're paid for the damage dealt. No trophies change either way.
 - Touch: the same control pad as the Unity build. Keyboard: J/K punch, N/M kick, Space block, 1/2/3 specials, P pause.
 - Extras over the Unity build: sound effects, a pause menu, trailing health bars and status tags.
   Projectiles keep flying after a KO instead of freezing in mid-air.
