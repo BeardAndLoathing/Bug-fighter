@@ -46,6 +46,12 @@ stand-in: before release it gets replaced by a real backend with accounts (see `
 
 Plans for a free-to-play and a paid version (not built yet): see `docs/MONETIZATION.md`.
 
+## Android APK (playtesting)
+`android/` wraps `web/index.html` in a full-screen WebView, so the APK always packs the current game. It needs JDK 17+
+and the Android SDK (platform 35). Build with `gradle assembleDebug` in `android/` (Gradle 8.13, `JAVA_HOME` set, and
+`android/local.properties` with `sdk.dir=`). Output: `android/app/build/outputs/apk/debug/app-debug.apk`, debug-signed.
+Saves stay on the phone (cloud save only works in the claude.ai artifact). Back opens the pause menu during a fight.
+
 ## Setup (about 5 minutes)
 1. Create a project in Unity 6 (or 2022.3 LTS) with the **Universal 2D** template.
 2. Package Manager: make sure **Input System** is installed (say Yes to the restart prompt).
