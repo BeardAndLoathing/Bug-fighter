@@ -12,7 +12,7 @@ import { join, dirname, basename } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const PAGE = join(here, '..', 'web', 'index.html');
+const PAGE = process.env.BF_PAGE || join(here, '..', 'web', 'index.html');
 const BASE_PORT = 9333, TIMEOUT_MS = 120000;
 let runIndex = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
