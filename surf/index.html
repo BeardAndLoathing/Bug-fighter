@@ -63,7 +63,7 @@ button:disabled{opacity:.45;cursor:default}
     <div class="row"><span class="cash" id="mcash">$0</span><button id="shopBtn">Board shop</button></div>
     <div class="card"><h2>Pick your surfer</h2><div class="chars" id="chars" style="margin-top:10px"></div></div>
     <div class="card"><h2>Races</h2><div class="lvls" id="lvls" style="margin-top:10px"></div></div>
-    <p class="hint">Drag to steer. Hit a white wave lip to jump, then tap TRICK (or swipe up / space) for spins. Land each trick before you touch the water, or you wipe out. Grab ? boxes for a Punch, Shield or Turbo and tap ITEM (or E) to use it. Dodge rocks, logs, jellyfish and sharks.</p>
+    <p class="hint">Drag to steer. Hit a white wave lip to jump, then tap TRICK (or swipe up / space) for spins. Land each trick before you touch the water, or you wipe out. Grab ? boxes for a Punch, Shield or Turbo and tap ITEM (or E) to use it. Dodge rocks, logs, jellyfish, sharks and fireballs. Later races take you onto ice, lava, fire and space.</p>
   </div>
 </section>
 
@@ -92,7 +92,15 @@ const PRIZES = [150, 80, 40, 10];         // by finishing place
 const BOSS_PRIZE = 600;
 const TRICK_CASH = 5;
 const ITEMS = ['Punch', 'Shield', 'Turbo'];
-const SIZE = { rock: 1.3, log: 3.2, jelly: 1.1, shark: 1.2, lip: 3.5, box: 1.2, boost: 1.8 };                     // per landed trick
+const SIZE = { rock: 1.3, log: 3.2, jelly: 1.1, shark: 1.2, fireball: 1.1, lip: 3.5, box: 1.2, boost: 1.8 };
+// Worlds: colours for the surface, edge markers, obstacles, and floating particles (snow, embers, stars).
+const THEMES = {
+  ocean: { sea: ['#11a3c4', '#0b6f8f'], line: '#ffffff30', buoy: ['#fff', '#ff5b4d'], rock: ['#5b6470', '#8a94a0'], log: ['#8b5a2b', '#c08a52'], fin: '#4a5866', foam: '#ffffff70' },
+  ice:   { sea: ['#d6f3ff', '#4f9fd0'], line: '#ffffff90', buoy: ['#fff', '#2f6fd6'], rock: ['#bfe6f7', '#ffffff'], log: ['#9fd8f0', '#e8fbff'], fin: '#111820', foam: '#ffffffb0', part: { c: '#fff', v: 60, r: 2.5 } },
+  lava:  { sea: ['#ff8a00', '#7a1000'], line: '#ffd00070', buoy: ['#222', '#ffb000'], rock: ['#141418', '#34343e'], log: ['#2a2a30', '#ff6a00'], fin: '#2a0d05', foam: '#ffe06080', part: { c: '#ffd23a', v: -25, r: 3.5 } },
+  fire:  { sea: ['#ffd84a', '#e3300a'], line: '#fff3a080', buoy: ['#3a0d00', '#fff'], rock: ['#3a1a10', '#6a3020'], log: ['#2b1408', '#ff3d00'], fin: '#c21500', foam: '#ffffff80', part: { c: '#fff1a0', v: -90, r: 2 } },
+  space: { sea: ['#1c0b45', '#04010f'], line: '#9b7bff40', buoy: ['#7df9ff', '#ff5bd1'], rock: ['#6b5a7a', '#a493b8'], log: ['#3a2d5c', '#7df9ff'], fin: '#7df9ff', foam: '#b18cff60', part: { c: '#ffffff', v: 0, r: 1.6 } },
+};
 const MAX_LV = 10;
 const cost = lv => Math.round(40 * 1.55 ** lv / 10) * 10;
 const STATS = [
@@ -124,6 +132,10 @@ const LEVELS = [
   { name: 'Storm Point',    len: 750, cpu: 19.5, bad: .55, kinds: ['rock', 'log', 'jelly'] },
   { name: 'Shark Cove',     len: 850, cpu: 21.5, bad: .6,  kinds: ['rock', 'shark', 'log'] },
   { name: 'Jellyfish Deep', len: 950, cpu: 23,   bad: .65, kinds: ['rock', 'shark', 'log', 'jelly'] },
+  { name: 'Frozen Glacier', len: 950, cpu: 23.5, bad: .65, kinds: ['rock', 'log', 'shark'], th: 'ice' },
+  { name: 'Lava Flow',      len: 1000, cpu: 24, bad: .65, kinds: ['rock', 'fireball', 'shark'], th: 'lava' },
+  { name: 'Fire Canyon',    len: 1000, cpu: 24.5, bad: .7, kinds: ['rock', 'fireball', 'log'], th: 'fire' },
+  { name: 'Galaxy Wave',    len: 1100, cpu: 25, bad: .7, kinds: ['rock', 'fireball', 'jelly', 'shark'], th: 'space' },
   { name: 'Tsunami',        len: 1000, boss: true, bad: .5, kinds: ['rock', 'shark', 'log', 'jelly'] },
 ];
 
@@ -207,7 +219,7 @@ function step() {
       if (p.hit > 0) continue;
       p.hit = 1;
       if (p.shield) { p.shield = 0; pop('Blocked!', '#7df9ff'); continue; }
-      if (o.t === 'jelly') { p.wipe = .9; pop('Stung!', '#ff8ad8'); continue; }
+      if (o.t === 'jelly' || o.t === 'fireball') { p.wipe = .9; pop(o.t === 'jelly' ? 'Stung!' : 'Burned!', '#ff8ad8'); continue; }
       p.v *= Math.min(.85, (o.t === 'shark' ? .2 : .35) + .05 * (save.lv.power + (ch.power || 0)));
       pop(o.t === 'shark' ? 'Shark bite!' : 'Ouch!', '#ff5b4d');
     } else if (o.t === 'box') { o.used = 1; if (!p.item) { p.item = pickItem(); pop(p.item + '!', '#ffd98a'); } }
@@ -239,7 +251,7 @@ function step() {
   R.pops = R.pops.filter(o => (o.t -= DT) > 0);
 }
 
-const L_BAD = ['rock', 'log', 'jelly', 'shark'];
+const L_BAD = ['rock', 'log', 'jelly', 'shark', 'fireball'];
 const ox = o => o.t === 'shark' ? o.x + Math.sin(R.t * 1.4 + o.d) * 4 : o.x;   // sharks swim side to side
 const pickItem = () => (R.L.boss ? ITEMS.slice(1) : ITEMS)[Math.random() * (R.L.boss ? 2 : 3) | 0];
 function useItem() {
@@ -289,28 +301,56 @@ function drawSurfer(ctx, x, y, s, ch, tier, ang, z, spin) {
   ctx.save(); ctx.translate(x, y);
   if (z > 0) { ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(z * 10, z * 22, s * .5, s * 1.1, 0, 0, 7); ctx.fill(); }
   const k = 1 + z * .45; ctx.translate(0, -z * 18); ctx.scale(k, k); ctx.rotate(ang + spin);
-  const T = TIERS[tier];
-  ctx.fillStyle = T.c; ctx.strokeStyle = T.s; ctx.lineWidth = s * .12;
-  ctx.beginPath(); ctx.ellipse(0, 0, s * .42, s * 1.15, 0, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, -s * 1.05); ctx.lineTo(0, s * 1.05); ctx.stroke();
-  if (T.fin) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-s*.2,s*.9); ctx.lineTo(0,s*.4); ctx.lineTo(s*.2,s*.9); ctx.fill(); }
-  if (T.bolt) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-s*.1,-s*.5); ctx.lineTo(s*.2,-s*.05); ctx.lineTo(-s*.05,0); ctx.lineTo(s*.12,s*.5); ctx.lineTo(-s*.2,s*.05); ctx.lineTo(0,0); ctx.fill(); }
-  ctx.fillStyle = ch.shirt; ctx.beginPath(); ctx.ellipse(0, s * .1, s * .55, s * .32, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(-s * .62, s * .1, s * .14, 0, 7); ctx.arc(s * .62, s * .1, s * .14, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(0, -s * .12, s * .3, 0, 7); ctx.fill();
-  ctx.fillStyle = ch.hair; ctx.beginPath(); ctx.arc(0, -s * .2, s * .28, Math.PI, 0); ctx.fill();
+  const T = TIERS[tier], L = s * 1.25, B = s * .42;
+  // shortboard outline: pointed nose up, widest just behind the middle, squash tail
+  const board = () => { ctx.beginPath(); ctx.moveTo(0, -L); ctx.bezierCurveTo(B * .9, -L * .75, B * 1.05, -L * .1, B, L * .45);
+    ctx.quadraticCurveTo(B * .85, L * .95, B * .35, L); ctx.lineTo(-B * .35, L); ctx.quadraticCurveTo(-B * .85, L * .95, -B, L * .45);
+    ctx.bezierCurveTo(-B * 1.05, -L * .1, -B * .9, -L * .75, 0, -L); };
+  const rg = ctx.createLinearGradient(-B, 0, B, 0);
+  rg.addColorStop(0, T.s); rg.addColorStop(.22, T.c); rg.addColorStop(.78, T.c); rg.addColorStop(1, T.s);
+  board(); ctx.fillStyle = rg; ctx.fill(); ctx.strokeStyle = '#0005'; ctx.lineWidth = Math.max(1, s * .05); ctx.stroke();
+  ctx.save(); board(); ctx.clip();
+  if (T.fin) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-B, -L * .2); ctx.lineTo(B, -L * .45); ctx.lineTo(B, -L * .3); ctx.lineTo(-B, -L * .05); ctx.fill(); }
+  if (T.bolt) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-s*.1,-s*.6); ctx.lineTo(s*.2,-s*.15); ctx.lineTo(-s*.05,-s*.1); ctx.lineTo(s*.12,s*.4); ctx.lineTo(-s*.2,-s*.05); ctx.lineTo(0,-s*.1); ctx.fill(); }
+  ctx.fillStyle = '#ffffff55'; ctx.beginPath(); ctx.ellipse(-B * .4, -L * .45, B * .18, L * .35, -.08, 0, 7); ctx.fill();   // gloss
+  ctx.restore();
+  ctx.strokeStyle = '#0004'; ctx.lineWidth = Math.max(1, s * .03); ctx.beginPath(); ctx.moveTo(0, -L * .97); ctx.lineTo(0, L); ctx.stroke();   // stringer
+  ctx.fillStyle = '#222a'; ctx.beginPath(); ctx.roundRect(-B * .6, L * .62, B * 1.2, L * .3, s * .08); ctx.fill();   // tail pad
+  ctx.strokeStyle = '#111c'; ctx.lineWidth = Math.max(1, s * .04); ctx.beginPath(); ctx.moveTo(0, L); ctx.quadraticCurveTo(B * 1.4, L * 1.1, B * .5, L * .5); ctx.stroke();   // leash
+  // rider in a sideways stance: feet along the stringer, arms out for balance
+  ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(0, -s * .45, s * .12, s * .17, 0, 0, 7); ctx.ellipse(0, s * .55, s * .12, s * .17, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = ch.skin; ctx.lineCap = 'round'; ctx.lineWidth = s * .15;
+  ctx.beginPath(); ctx.moveTo(0, -s * .25); ctx.lineTo(-s * .55, -s * .6); ctx.moveTo(0, s * .3); ctx.lineTo(s * .6, s * .55); ctx.stroke();
+  ctx.fillStyle = ch.shirt; ctx.beginPath(); ctx.ellipse(0, 0, s * .26, s * .46, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(s * .02, -s * .05, s * .22, 0, 7); ctx.fill();
+  ctx.fillStyle = ch.hair; ctx.beginPath(); ctx.arc(s * .02, -s * .05, s * .22, Math.PI * .6, Math.PI * 1.9); ctx.fill();
   ctx.restore();
 }
 
+function wake(x, y, s, a) {   // V of white water behind a moving surfer
+  if (a <= 0) return;
+  g.strokeStyle = `rgba(255,255,255,${Math.min(.7, a)})`; g.lineWidth = s * .25; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x - s * .3, y + s * 1.2); g.lineTo(x - s * 1.1, y + s * 3.6); g.moveTo(x + s * .3, y + s * 1.2); g.lineTo(x + s * 1.1, y + s * 3.6); g.stroke();
+}
 function draw() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (!R) { g.fillStyle = '#0b6f8f'; g.fillRect(0, 0, W, H); return; }
   const p = R.p, PY = H * .68;
   const sx = x => W / 2 + x * S, sy = d => PY - (d - p.d) * S;
   // sea
-  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#11a3c4'); grd.addColorStop(1, '#0b6f8f');
+  const th = THEMES[R.L.th || 'ocean'];
+  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, th.sea[0]); grd.addColorStop(1, th.sea[1]);
   g.fillStyle = grd; g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#ffffff30'; g.lineWidth = 3;
+  if (th.part) {   // stateless particles: position from index, time and distance travelled
+    g.fillStyle = th.part.c;
+    for (let i = 0; i < 50; i++) {
+      const hx = (Math.sin(i * 91.7) + 1) / 2, hy = (Math.sin(i * 37.3) + 1) / 2;
+      const y = ((hy * H + R.t * th.part.v + p.d * S * (th.part.v ? 1 : .3)) % H + H) % H;
+      g.globalAlpha = .4 + .6 * ((i * 7) % 10) / 10; g.beginPath(); g.arc(hx * W + Math.sin(R.t + i) * 6, y, th.part.r * (1 + i % 3 * .4), 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  g.strokeStyle = th.line; g.lineWidth = 3;
   for (let d = Math.floor((p.d - H / S) / 6) * 6; d < p.d + H / S; d += 6) {
     const y = sy(d); g.beginPath();
     for (let x = 0; x <= W; x += 16) g.lineTo(x, y + Math.sin(x * .03 + d) * 5);
@@ -318,7 +358,7 @@ function draw() {
   }
   // track edges: buoy lines
   for (let d = Math.floor((p.d - H / S) / 5) * 5; d < p.d + H / S; d += 5) for (const e of [-HALF, HALF]) {
-    g.fillStyle = (d / 5) % 2 ? '#fff' : '#ff5b4d'; g.beginPath(); g.arc(sx(e), sy(d), S * .35, 0, 7); g.fill();
+    g.fillStyle = th.buoy[(d / 5) % 2 ? 0 : 1]; g.beginPath(); g.arc(sx(e), sy(d), S * .35, 0, 7); g.fill();
   }
   // finish line
   const fy = sy(R.L.len);
@@ -330,25 +370,30 @@ function draw() {
     const y = sy(o.d); if (y < -60 || y > H + 60) continue;
     const x = sx(ox(o)), w = o.w * S;
     if (o.t === 'log') {
-      g.fillStyle = '#ffffff60'; g.fillRect(x - w - 4, y - S * .5, w * 2 + 8, S * 1.2);
-      g.fillStyle = '#8b5a2b'; g.beginPath(); g.roundRect(x - w, y - S * .4, w * 2, S * .8, S * .4); g.fill();
-      g.fillStyle = '#c08a52'; g.beginPath(); g.ellipse(x + w - S * .3, y, S * .25, S * .35, 0, 0, 7); g.fill();
+      g.fillStyle = th.foam; g.fillRect(x - w - 4, y - S * .5, w * 2 + 8, S * 1.2);
+      g.fillStyle = th.log[0]; g.beginPath(); g.roundRect(x - w, y - S * .4, w * 2, S * .8, S * .4); g.fill();
+      g.fillStyle = th.log[1]; g.beginPath(); g.ellipse(x + w - S * .3, y, S * .25, S * .35, 0, 0, 7); g.fill();
+    } else if (o.t === 'fireball') {
+      const f = 1 + Math.sin(R.t * 12 + o.d) * .12;
+      g.fillStyle = '#ff3d00b0'; g.beginPath(); g.arc(x, y, w * 1.1 * f, 0, 7); g.fill();
+      g.fillStyle = '#ffb300'; g.beginPath(); g.arc(x, y, w * .75 * f, 0, 7); g.fill();
+      g.fillStyle = '#fff6c0'; g.beginPath(); g.arc(x, y, w * .35, 0, 7); g.fill();
     } else if (o.t === 'jelly') {
       g.strokeStyle = '#ff8ad8'; g.lineWidth = 2;
       for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * w * .3, y); g.quadraticCurveTo(x + k * w * .4 + Math.sin(R.t * 4 + k) * 4, y + w * .8, x + k * w * .3, y + w * 1.4); g.stroke(); }
       g.fillStyle = '#ff8ad8c0'; g.beginPath(); g.arc(x, y, w * .8, Math.PI, 0); g.fill();
     } else if (o.t === 'shark') {
       g.strokeStyle = '#ffffff90'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - w * .8, y + w * .6); g.quadraticCurveTo(x, y + w * .1, x + w * .8, y + w * .6); g.stroke();
-      g.fillStyle = '#4a5866'; g.beginPath(); g.moveTo(x - w * .7, y + w * .4); g.lineTo(x + w * .1, y - w * 1.2); g.lineTo(x + w * .7, y + w * .4); g.fill();
+      g.fillStyle = th.fin; g.beginPath(); g.moveTo(x - w * .7, y + w * .4); g.lineTo(x + w * .1, y - w * 1.2); g.lineTo(x + w * .7, y + w * .4); g.fill();
     } else if (o.t === 'box') {
       if (o.used) continue;
       g.save(); g.translate(x, y); g.rotate(R.t * 2); g.fillStyle = '#ffd98a'; g.strokeStyle = '#ff5b4d'; g.lineWidth = 3;
       g.fillRect(-w, -w, w * 2, w * 2); g.strokeRect(-w, -w, w * 2, w * 2);
       g.fillStyle = '#ff5b4d'; g.font = `${w * 1.6}px "Lilita One",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 2); g.restore();
     } else if (o.t === 'rock') {
-      g.fillStyle = '#ffffff70'; g.beginPath(); g.ellipse(x, y + 3, w * 1.25, w * .9, 0, 0, 7); g.fill();
-      g.fillStyle = '#5b6470'; g.beginPath(); g.ellipse(x, y, w, w * .75, 0, 0, 7); g.fill();
-      g.fillStyle = '#8a94a0'; g.beginPath(); g.ellipse(x - w * .25, y - w * .2, w * .45, w * .3, 0, 0, 7); g.fill();
+      g.fillStyle = th.foam; g.beginPath(); g.ellipse(x, y + 3, w * 1.25, w * .9, 0, 0, 7); g.fill();
+      g.fillStyle = th.rock[0]; g.beginPath(); g.ellipse(x, y, w, w * .75, 0, 0, 7); g.fill();
+      g.fillStyle = th.rock[1]; g.beginPath(); g.ellipse(x - w * .25, y - w * .2, w * .45, w * .3, 0, 0, 7); g.fill();
     } else if (o.t === 'lip') {
       g.fillStyle = '#e8fbff'; g.beginPath(); g.moveTo(x - w, y + 6); g.quadraticCurveTo(x, y - 22, x + w, y + 6); g.quadraticCurveTo(x, y - 6, x - w, y + 6); g.fill();
       g.fillStyle = '#ffffff90'; g.fillRect(x - w, y + 4, w * 2, 5);
@@ -359,8 +404,9 @@ function draw() {
   }
   // rivals then player
   const tierP = tierOf(save.lv);
-  for (const c of R.cpus) { const y = sy(c.d); if (y > -40 && y < H + 40) drawSurfer(g, sx(c.x), y, S * 1.1, CHARS[c.ci], Math.min(TIERS.length - 1, R.li + 1), 0, 0, c.stun > 0 ? c.stun * 9 : 0); }
+  for (const c of R.cpus) { const y = sy(c.d); if (y > -40 && y < H + 40) wake(sx(c.x), y, S * 1.1, c.v / 30), drawSurfer(g, sx(c.x), y, S * 1.1, CHARS[c.ci], Math.min(TIERS.length - 1, R.li + 1), 0, 0, c.stun > 0 ? c.stun * 9 : 0); }
   const blink = p.hit > 0 && (R.t * 12 | 0) % 2;
+  if (p.z <= 0) wake(sx(p.x), PY, S * 1.15, p.v / 30);
   if (!blink) drawSurfer(g, sx(p.x), PY, S * 1.15, R.ch, tierP, (p.tx - p.x) * .05, p.z, p.spin);
   if (p.shield) { g.strokeStyle = '#7df9ffc0'; g.lineWidth = 4; g.beginPath(); g.arc(sx(p.x), PY - p.z * 18, S * 1.8, 0, 7); g.stroke(); }
   // tsunami
@@ -415,7 +461,7 @@ function menu() {
   $('lvls').innerHTML = LEVELS.map((l, i) => {
     const b = save.best[i], u = Meta.unlocked(i);
     const note = !u ? 'Win the last race to unlock' : l.boss ? (b ? 'Survived!' : 'Outrun the wave · $' + BOSS_PRIZE) : b ? 'Best: ' + ord(b) : 'Win $' + PRIZES[0];
-    return `<button class="lvl${l.boss ? ' boss' : ''}" data-i="${i}" ${u ? '' : 'disabled'}><span>${l.boss ? 'BOSS: ' : ''}${l.name}</span><small>${note}</small></button>`;
+    return `<button class="lvl${l.boss ? ' boss' : ''}" data-i="${i}" ${u ? '' : 'disabled'} style="border-left:10px solid ${THEMES[l.th || 'ocean'].sea[1]}"><span>${l.boss ? 'BOSS: ' : ''}${l.name}</span><small>${note}</small></button>`;
   }).join('');
 }
 function shop() {
