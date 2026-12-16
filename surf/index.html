@@ -41,6 +41,8 @@ button:disabled{opacity:.45;cursor:default}
 #prog{position:fixed;left:14px;right:14px;top:96px;height:8px;background:#00000040;border-radius:6px;pointer-events:none}
 #prog i{position:absolute;top:-3px;width:14px;height:14px;border-radius:50%;margin-left:-7px}
 #trick{position:fixed;right:16px;bottom:22px;width:96px;height:96px;border-radius:50%;background:var(--coral);color:#fff;font-family:"Lilita One",sans-serif;font-size:22px;box-shadow:0 5px 0 #a3271d}
+#item{position:fixed;left:16px;bottom:22px;width:96px;height:96px;border-radius:50%;background:#ffd98a;color:var(--ink);font-family:"Lilita One",sans-serif;font-size:20px;box-shadow:0 5px 0 #b8862b}
+#item[hidden]{display:none}
 #trick.on{background:var(--sand);color:var(--ink)}
 #msg{position:fixed;left:0;right:0;top:38%;text-align:center;font-family:"Lilita One",sans-serif;font-size:64px;color:var(--sand);text-shadow:0 4px 0 var(--coral);pointer-events:none}
 .hint{font-size:14px;opacity:.85;text-align:center}
@@ -53,6 +55,7 @@ button:disabled{opacity:.45;cursor:default}
 <div id="prog" hidden></div>
 <div id="msg"></div>
 <button id="trick" hidden>TRICK</button>
+<button id="item" hidden disabled>ITEM</button>
 
 <section class="scr" id="menu">
   <div class="wrap">
@@ -60,7 +63,7 @@ button:disabled{opacity:.45;cursor:default}
     <div class="row"><span class="cash" id="mcash">$0</span><button id="shopBtn">Board shop</button></div>
     <div class="card"><h2>Pick your surfer</h2><div class="chars" id="chars" style="margin-top:10px"></div></div>
     <div class="card"><h2>Races</h2><div class="lvls" id="lvls" style="margin-top:10px"></div></div>
-    <p class="hint">Drag to steer. Hit a white wave lip to jump, then tap TRICK (or swipe up / space) for spins. Land each trick before you touch the water, or you wipe out.</p>
+    <p class="hint">Drag to steer. Hit a white wave lip to jump, then tap TRICK (or swipe up / space) for spins. Land each trick before you touch the water, or you wipe out. Grab ? boxes for a Punch, Shield or Turbo and tap ITEM (or E) to use it. Dodge rocks, logs, jellyfish and sharks.</p>
   </div>
 </section>
 
@@ -87,7 +90,9 @@ button:disabled{opacity:.45;cursor:default}
 // ---------- data & economy (all prices/rewards are named constants) ----------
 const PRIZES = [150, 80, 40, 10];         // by finishing place
 const BOSS_PRIZE = 600;
-const TRICK_CASH = 5;                     // per landed trick
+const TRICK_CASH = 5;
+const ITEMS = ['Punch', 'Shield', 'Turbo'];
+const SIZE = { rock: 1.3, log: 3.2, jelly: 1.1, shark: 1.2, lip: 3.5, box: 1.2, boost: 1.8 };                     // per landed trick
 const MAX_LV = 10;
 const cost = lv => Math.round(40 * 1.55 ** lv / 10) * 10;
 const STATS = [
@@ -100,9 +105,13 @@ const TIERS = [
   { n: 'Wood longboard', c: '#b9844c', s: '#7a4f24' },
   { n: 'Fiberglass shortboard', c: '#4fd1c5', s: '#1b7f86' },
   { n: 'Carbon gun', c: '#3a3f4b', s: '#ff5b4d' },
-  { n: 'Lightning board', c: '#fff04d', s: '#7b3cff' },
+  { n: 'Lightning board', c: '#fff04d', s: '#7b3cff', bolt: 1 },
+  { n: 'Shark tooth board', c: '#9aa7b4', s: '#ffffff', fin: 1 },
+  { n: 'Rainbow board', c: '#ff5bd1', s: '#22e0ff', bolt: 1 },
+  { n: 'Golden legend', c: '#ffc800', s: '#fff7c2', fin: 1 },
 ];
-const tierOf = lv => Math.min(TIERS.length - 1, Math.floor((lv.speed + lv.power + lv.grip) / 6));
+const UPS_PER_TIER = 4;
+const tierOf = lv => Math.min(TIERS.length - 1, Math.floor((lv.speed + lv.power + lv.grip) / UPS_PER_TIER));
 const CHARS = [
   { name: 'Kai',   perk: 'All-rounder', skin: '#c68642', hair: '#1b1b1b', shirt: '#ff5b4d' },
   { name: 'Mara',  perk: 'Fast tricks', skin: '#f1c27d', hair: '#ffcc33', shirt: '#7b3cff', trick: 1.4 },
@@ -110,10 +119,12 @@ const CHARS = [
   { name: 'Zip',   perk: 'Top speed',   skin: '#ffdbac', hair: '#ff6fb5', shirt: '#1e88e5', speed: 1.6 },
 ];
 const LEVELS = [
-  { name: 'Sunny Bay',   len: 500, cpu: 14.5, rocks: .35 },
-  { name: 'Coral Reef',  len: 650, cpu: 17,   rocks: .5 },
-  { name: 'Storm Point', len: 800, cpu: 19.5, rocks: .6 },
-  { name: 'Tsunami',     len: 900, boss: true, rocks: .45 },
+  { name: 'Sunny Bay',      len: 500, cpu: 15,   bad: .4,  kinds: ['rock'] },
+  { name: 'Coral Reef',     len: 650, cpu: 17.5, bad: .5,  kinds: ['rock', 'jelly'] },
+  { name: 'Storm Point',    len: 750, cpu: 19.5, bad: .55, kinds: ['rock', 'log', 'jelly'] },
+  { name: 'Shark Cove',     len: 850, cpu: 21.5, bad: .6,  kinds: ['rock', 'shark', 'log'] },
+  { name: 'Jellyfish Deep', len: 950, cpu: 23,   bad: .65, kinds: ['rock', 'shark', 'log', 'jelly'] },
+  { name: 'Tsunami',        len: 1000, boss: true, bad: .5, kinds: ['rock', 'shark', 'log', 'jelly'] },
 ];
 
 let save;
@@ -147,17 +158,16 @@ function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483
 
 function makeRace(li) {
   const L = LEVELS[li], ch = CHARS[save.char], r = rng(li * 977 + 13), objs = [];
-  for (let d = 40; d < L.len - 20; d += 9 + r() * 8) {
+  for (let d = 40; d < L.len - 20; d += 6 + r() * 6) {
     const k = r(), x = (r() * 2 - 1) * (HALF - 2);
-    if (k < L.rocks) objs.push({ t: 'rock', d, x, w: 1.3 });
-    else if (k < L.rocks + .3) objs.push({ t: 'lip', d, x, w: 3.5 });
-    else objs.push({ t: 'boost', d, x, w: 1.8 });
+    const t = k < L.bad ? L.kinds[r() * L.kinds.length | 0] : k < L.bad + .2 ? 'lip' : k < L.bad + .32 ? 'box' : 'boost';
+    objs.push({ t, d, x, w: SIZE[t] });
   }
   const others = CHARS.map((c, i) => i).filter(i => i !== save.char);
   return {
     li, L, ch, objs, t: -3, over: false, place: 0, tricks: 0, cash: 0, pops: [],
-    p: { d: 0, x: 0, tx: 0, v: 0, z: 0, air: 0, airT: 0, spin: 0, trick: 0, n: 0, hit: 0, wipe: 0, next: 0, fin: 0 },
-    cpus: L.boss ? [] : others.map((ci, k) => ({ ci, d: 0, x: (k - 1) * 5, v: 0, skill: .9 + k * .07 + r() * .05, surge: 0, fin: 0 })),
+    p: { d: 0, x: 0, tx: 0, v: 0, z: 0, air: 0, airT: 0, spin: 0, trick: 0, n: 0, hit: 0, wipe: 0, next: 0, fin: 0, item: '', shield: 0 },
+    cpus: L.boss ? [] : others.map((ci, k) => ({ ci, d: 0, x: (k - 1) * 5, v: 0, skill: .9 + k * .07 + r() * .05, surge: 0, fin: 0, stun: 0, cd: 2 })),
     wave: L.boss ? -70 : null,
   };
 }
@@ -192,11 +202,16 @@ function step() {
   }
   // objects crossed this step
   if (p.air <= 0) for (const o of R.objs) {
-    if (o.d <= d0 || o.d > p.d || o.used || Math.abs(o.x - p.x) > o.w + .6) continue;
-    if (o.t === 'rock' && p.hit <= 0) {
-      p.v *= Math.min(.85, .35 + .05 * (save.lv.power + (ch.power || 0)));
-      p.hit = 1; pop('Ouch!', '#ff5b4d');
-    } else if (o.t === 'boost') { p.v = Math.max(p.v, top) + 6; pop('Boost!', '#7df9ff'); o.used = 1; }
+    if (o.d <= d0 || o.d > p.d || o.used || Math.abs(ox(o) - p.x) > o.w + .6) continue;
+    if (L_BAD.includes(o.t)) {
+      if (p.hit > 0) continue;
+      p.hit = 1;
+      if (p.shield) { p.shield = 0; pop('Blocked!', '#7df9ff'); continue; }
+      if (o.t === 'jelly') { p.wipe = .9; pop('Stung!', '#ff8ad8'); continue; }
+      p.v *= Math.min(.85, (o.t === 'shark' ? .2 : .35) + .05 * (save.lv.power + (ch.power || 0)));
+      pop(o.t === 'shark' ? 'Shark bite!' : 'Ouch!', '#ff5b4d');
+    } else if (o.t === 'box') { o.used = 1; if (!p.item) { p.item = pickItem(); pop(p.item + '!', '#ffd98a'); } }
+    else if (o.t === 'boost') { p.v = Math.max(p.v, top) + 6; pop('Boost!', '#7df9ff'); o.used = 1; }
     else if (o.t === 'lip') { p.airT = p.air = 1.15; p.n = 0; pop('Air!', '#fff'); }
   }
   // rivals
@@ -206,7 +221,13 @@ function step() {
     c.surge -= DT;
     if (Math.random() < DT / 4) c.surge = Math.random() < .7 ? 1.2 : -1;   // random boosts and stumbles
     c.v += Math.max(-8 * DT, Math.min(6 * DT, (c.surge < 0 && c.surge > -1 ? ct * .5 : ct) - c.v));
+    if (c.stun > 0) { c.stun -= DT; c.v = Math.min(c.v, ct * .25); }
     c.d += c.v * DT; c.x = Math.sin(R.t * .5 + c.ci * 2) * (HALF - 3);
+    c.cd -= DT;
+    if (c.cd <= 0 && c.stun <= 0 && Math.abs(c.d - p.d) < 3 && Math.abs(c.x - p.x) < 4 && Math.random() < DT * 1.5) {
+      c.cd = 4;   // rivals punch back
+      if (p.shield) { p.shield = 0; pop('Blocked!', '#7df9ff'); } else { p.wipe = .7; pop(CHARS[c.ci].name + ' punched you!', '#ff5b4d'); }
+    }
     if (c.d >= R.L.len) c.fin = R.t;
   }
   // tsunami
@@ -218,6 +239,20 @@ function step() {
   R.pops = R.pops.filter(o => (o.t -= DT) > 0);
 }
 
+const L_BAD = ['rock', 'log', 'jelly', 'shark'];
+const ox = o => o.t === 'shark' ? o.x + Math.sin(R.t * 1.4 + o.d) * 4 : o.x;   // sharks swim side to side
+const pickItem = () => (R.L.boss ? ITEMS.slice(1) : ITEMS)[Math.random() * (R.L.boss ? 2 : 3) | 0];
+function useItem() {
+  const p = R && R.p;
+  if (!p || !p.item || R.over || R.t < 0) return;
+  const it = p.item; p.item = '';
+  if (it === 'Shield') { p.shield = 1; pop('Shield up!', '#7df9ff'); }
+  else if (it === 'Turbo') { p.v = Math.max(p.v, vmax()) + 11; pop('TURBO!', '#ffd98a'); }
+  else {
+    const c = R.cpus.filter(c => !c.fin && Math.abs(c.d - p.d) < 8).sort((a, b) => Math.abs(a.d - p.d) - Math.abs(b.d - p.d))[0];
+    if (c) { c.stun = 1.6; pop('POW!', '#ff5b4d'); } else pop('Missed!', '#fff');
+  }
+}
 function startTrick() { const p = R.p; p.trickT = .42 / (R.ch.trick || 1); p.trick = p.trickT; }
 function trick() {
   const p = R ? R.p : null;
@@ -258,7 +293,8 @@ function drawSurfer(ctx, x, y, s, ch, tier, ang, z, spin) {
   ctx.fillStyle = T.c; ctx.strokeStyle = T.s; ctx.lineWidth = s * .12;
   ctx.beginPath(); ctx.ellipse(0, 0, s * .42, s * 1.15, 0, 0, 7); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(0, -s * 1.05); ctx.lineTo(0, s * 1.05); ctx.stroke();
-  if (tier === 4) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-s*.1,-s*.5); ctx.lineTo(s*.2,-s*.05); ctx.lineTo(-s*.05,0); ctx.lineTo(s*.12,s*.5); ctx.lineTo(-s*.2,s*.05); ctx.lineTo(0,0); ctx.fill(); }
+  if (T.fin) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-s*.2,s*.9); ctx.lineTo(0,s*.4); ctx.lineTo(s*.2,s*.9); ctx.fill(); }
+  if (T.bolt) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-s*.1,-s*.5); ctx.lineTo(s*.2,-s*.05); ctx.lineTo(-s*.05,0); ctx.lineTo(s*.12,s*.5); ctx.lineTo(-s*.2,s*.05); ctx.lineTo(0,0); ctx.fill(); }
   ctx.fillStyle = ch.shirt; ctx.beginPath(); ctx.ellipse(0, s * .1, s * .55, s * .32, 0, 0, 7); ctx.fill();
   ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(-s * .62, s * .1, s * .14, 0, 7); ctx.arc(s * .62, s * .1, s * .14, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.arc(0, -s * .12, s * .3, 0, 7); ctx.fill();
@@ -292,8 +328,24 @@ function draw() {
   // objects
   for (const o of R.objs) {
     const y = sy(o.d); if (y < -60 || y > H + 60) continue;
-    const x = sx(o.x), w = o.w * S;
-    if (o.t === 'rock') {
+    const x = sx(ox(o)), w = o.w * S;
+    if (o.t === 'log') {
+      g.fillStyle = '#ffffff60'; g.fillRect(x - w - 4, y - S * .5, w * 2 + 8, S * 1.2);
+      g.fillStyle = '#8b5a2b'; g.beginPath(); g.roundRect(x - w, y - S * .4, w * 2, S * .8, S * .4); g.fill();
+      g.fillStyle = '#c08a52'; g.beginPath(); g.ellipse(x + w - S * .3, y, S * .25, S * .35, 0, 0, 7); g.fill();
+    } else if (o.t === 'jelly') {
+      g.strokeStyle = '#ff8ad8'; g.lineWidth = 2;
+      for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * w * .3, y); g.quadraticCurveTo(x + k * w * .4 + Math.sin(R.t * 4 + k) * 4, y + w * .8, x + k * w * .3, y + w * 1.4); g.stroke(); }
+      g.fillStyle = '#ff8ad8c0'; g.beginPath(); g.arc(x, y, w * .8, Math.PI, 0); g.fill();
+    } else if (o.t === 'shark') {
+      g.strokeStyle = '#ffffff90'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - w * .8, y + w * .6); g.quadraticCurveTo(x, y + w * .1, x + w * .8, y + w * .6); g.stroke();
+      g.fillStyle = '#4a5866'; g.beginPath(); g.moveTo(x - w * .7, y + w * .4); g.lineTo(x + w * .1, y - w * 1.2); g.lineTo(x + w * .7, y + w * .4); g.fill();
+    } else if (o.t === 'box') {
+      if (o.used) continue;
+      g.save(); g.translate(x, y); g.rotate(R.t * 2); g.fillStyle = '#ffd98a'; g.strokeStyle = '#ff5b4d'; g.lineWidth = 3;
+      g.fillRect(-w, -w, w * 2, w * 2); g.strokeRect(-w, -w, w * 2, w * 2);
+      g.fillStyle = '#ff5b4d'; g.font = `${w * 1.6}px "Lilita One",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 2); g.restore();
+    } else if (o.t === 'rock') {
       g.fillStyle = '#ffffff70'; g.beginPath(); g.ellipse(x, y + 3, w * 1.25, w * .9, 0, 0, 7); g.fill();
       g.fillStyle = '#5b6470'; g.beginPath(); g.ellipse(x, y, w, w * .75, 0, 0, 7); g.fill();
       g.fillStyle = '#8a94a0'; g.beginPath(); g.ellipse(x - w * .25, y - w * .2, w * .45, w * .3, 0, 0, 7); g.fill();
@@ -307,9 +359,10 @@ function draw() {
   }
   // rivals then player
   const tierP = tierOf(save.lv);
-  for (const c of R.cpus) { const y = sy(c.d); if (y > -40 && y < H + 40) drawSurfer(g, sx(c.x), y, S * 1.1, CHARS[c.ci], Math.min(4, R.li + 1), 0, 0, 0); }
+  for (const c of R.cpus) { const y = sy(c.d); if (y > -40 && y < H + 40) drawSurfer(g, sx(c.x), y, S * 1.1, CHARS[c.ci], Math.min(TIERS.length - 1, R.li + 1), 0, 0, c.stun > 0 ? c.stun * 9 : 0); }
   const blink = p.hit > 0 && (R.t * 12 | 0) % 2;
   if (!blink) drawSurfer(g, sx(p.x), PY, S * 1.15, R.ch, tierP, (p.tx - p.x) * .05, p.z, p.spin);
+  if (p.shield) { g.strokeStyle = '#7df9ffc0'; g.lineWidth = 4; g.beginPath(); g.arc(sx(p.x), PY - p.z * 18, S * 1.8, 0, 7); g.stroke(); }
   // tsunami
   if (R.wave !== null) {
     const wy = sy(R.wave);
@@ -337,6 +390,7 @@ function hud() {
   $('sub').textContent = R.L.boss ? 'ahead of the tsunami' : Math.round(p.v * 3.6) + ' km/h';
   $('hcash').textContent = '$' + (save.cash + R.cash);
   $('trick').className = p.air > 0 ? 'on' : '';
+  $('item').textContent = p.item || 'ITEM'; $('item').disabled = !p.item;
   const dots = [{ d: p.d, c: CHARS[save.char].shirt }, ...R.cpus.map(c => ({ d: c.d, c: CHARS[c.ci].shirt }))];
   if (R.wave !== null) dots.push({ d: Math.max(0, R.wave), c: '#021a2b' });
   $('prog').innerHTML = dots.map(o => `<i style="left:${Math.min(100, o.d / R.L.len * 100)}%;background:${o.c}"></i>`).join('');
@@ -345,7 +399,7 @@ function hud() {
 
 function show(id) {
   for (const s of ['menu', 'shop', 'result']) $(s).hidden = s !== id;
-  const racing = !id; $('hud').hidden = $('prog').hidden = $('trick').hidden = !racing;
+  const racing = !id; $('hud').hidden = $('prog').hidden = $('trick').hidden = $('item').hidden = !racing;
   if (!racing) $('msg').textContent = '';
   if (id === 'menu') menu(); if (id === 'shop') shop();
 }
@@ -370,7 +424,7 @@ function shop() {
   b.clearRect(0, 0, 240, 120); b.save(); b.translate(120, 60); b.rotate(Math.PI / 2); drawSurfer(b, 0, 0, 44, { shirt: '#0000', skin: '#0000', hair: '#0000' }, t, 0, 0, 0); b.restore();
   $('boardName').textContent = TIERS[t].n;
   const total = save.lv.speed + save.lv.power + save.lv.grip;
-  $('boardNext').textContent = t < TIERS.length - 1 ? `Evolves into ${TIERS[t + 1].n} after ${(t + 1) * 6 - total} more upgrades` : 'Fully evolved!';
+  $('boardNext').textContent = t < TIERS.length - 1 ? `Evolves into ${TIERS[t + 1].n} after ${(t + 1) * UPS_PER_TIER - total} more upgrades` : 'Fully evolved!';
   $('stats').innerHTML = STATS.map(s => {
     const lv = save.lv[s.id], max = lv >= MAX_LV, c = cost(lv);
     return `<div class="card stat"><div><b>${s.name}</b> · Lv ${lv}<br><small>${s.info}</small></div><button data-s="${s.id}" ${max || save.cash < c ? 'disabled' : ''}>${max ? 'Max' : '$' + c}</button><div class="bar"><i style="width:${lv / MAX_LV * 100}%"></i></div></div>`;
@@ -402,9 +456,11 @@ cv.addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', () => sy0 = null);
 $('trick').addEventListener('pointerdown', e => { e.preventDefault(); trick(); });
+$('item').addEventListener('pointerdown', e => { e.preventDefault(); useItem(); });
 addEventListener('keydown', e => {
   keys[e.key] = 1;
   if ([' ', 'ArrowUp', 'w'].includes(e.key)) { e.preventDefault(); trick(); }
+  if (['e', 'Enter', 'ArrowDown'].includes(e.key)) { e.preventDefault(); useItem(); }
 });
 addEventListener('keyup', e => keys[e.key] = 0);
 
@@ -421,7 +477,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 show('menu');
 
-window.SURF = { save, Meta, LEVELS, cost, tierOf, step, trick, start, race: () => R };
+window.SURF = { save, Meta, LEVELS, TIERS, cost, tierOf, step, trick, useItem, start, race: () => R };
 }
 </script>
 </body>
