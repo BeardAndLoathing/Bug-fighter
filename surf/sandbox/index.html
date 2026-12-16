@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="sandbox">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Surf race sandbox</title>
+<meta name="claude:search" content="A portrait-mode surfing race game. Pick a surfer, race rivals down the wave, jump off lips to do tricks for speed and cash, then spend money to evolve your surfboard. The boss level is a tsunami chasing you to the finish. Arcade surf racer, endless-runner style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sea:#0b6f8f;--deep:#06364a;--sand:#ffd98a;--coral:#ff5b4d;--ink:#06243a;--foam:#f4fbff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--foam);font:16px/1.4 Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.big{font-family:"Lilita One",Impact,sans-serif;font-weight:400;margin:0;line-height:1.05}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 16px;overflow-y:auto;background:linear-gradient(#0b6f8fee,#06364af5);touch-action:pan-y}
+.scr[hidden],#hud[hidden],#trick[hidden]{display:none}
+.wrap{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:52px;color:var(--sand);text-shadow:0 4px 0 var(--coral);text-align:center}
+h2{font-size:28px}
+.cash{font-family:"Lilita One",sans-serif;font-size:22px;color:var(--sand)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.chars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+button{font:inherit;font-weight:800;color:var(--ink);background:var(--foam);border:0;border-radius:14px;min-height:44px;padding:10px 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--coral);color:#fff;font-family:"Lilita One",sans-serif;font-size:24px}
+.char{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;background:#ffffff22;color:var(--foam);border:3px solid transparent}
+.char[aria-pressed=true]{border-color:var(--sand);background:#ffffff38}
+.char canvas{position:static;width:54px;height:54px}
+.char small{font-size:12px;line-height:1.2;opacity:.85;text-align:center}
+.lvls{display:flex;flex-direction:column;gap:8px}
+.lvl{display:flex;justify-content:space-between;align-items:center;text-align:left}
+.lvl.boss{background:#1d1d3a;color:#fff;border:2px solid var(--coral)}
+.card{background:#ffffff18;border-radius:16px;padding:14px}
+.stat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.bar{grid-column:1/-1;height:10px;background:#00000040;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sand)}
+#hud{position:fixed;left:0;right:0;top:0;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;font-family:"Lilita One",sans-serif;font-size:22px;text-shadow:0 2px 0 #0008}
+#hud .place{font-size:40px;color:var(--sand)}
+#prog{position:fixed;left:14px;right:14px;top:96px;height:8px;background:#00000040;border-radius:6px;pointer-events:none}
+#prog i{position:absolute;top:-3px;width:14px;height:14px;border-radius:50%;margin-left:-7px}
+#trick{position:fixed;right:16px;bottom:22px;width:96px;height:96px;border-radius:50%;background:var(--coral);color:#fff;font-family:"Lilita One",sans-serif;font-size:22px;box-shadow:0 5px 0 #a3271d}
+#item{position:fixed;left:16px;bottom:22px;width:96px;height:96px;border-radius:50%;background:#ffd98a;color:var(--ink);font-family:"Lilita One",sans-serif;font-size:20px;box-shadow:0 5px 0 #b8862b}
+#item[hidden],#special[hidden]{display:none}
+#special{position:fixed;left:50%;bottom:30px;width:84px;height:84px;margin-left:-42px;border-radius:50%;color:#fff;font-family:"Lilita One",sans-serif;font-size:15px;padding:0;box-shadow:0 5px 0 #2c1460}
+#special:disabled{opacity:1;color:#fffa}
+#trick.on{background:var(--sand);color:var(--ink)}
+#msg{position:fixed;left:0;right:0;top:38%;text-align:center;font-family:"Lilita One",sans-serif;font-size:64px;color:var(--sand);text-shadow:0 4px 0 var(--coral);pointer-events:none}
+.hint{font-size:14px;opacity:.85;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden><div><div class="place" id="place">1st</div><div id="sub"></div></div><div class="cash" id="hcash">$0</div></div>
+<div id="prog" hidden></div>
+<div id="msg"></div>
+<button id="trick" hidden>TRICK</button>
+<button id="item" hidden disabled>ITEM</button>
+<button id="special" hidden disabled>SPECIAL</button>
+
+<section class="scr" id="menu">
+  <div class="wrap">
+    <h1>Surf race</h1>
+    <div class="row"><span class="cash" id="mcash">$0</span><span class="row"><button id="muteBtn">Sound: on</button><button id="shopBtn">Board shop</button></span></div>
+    <div class="card"><h2>Pick your surfer</h2><div class="chars" id="chars" style="margin-top:10px"></div><p class="hint" id="charInfo" style="text-align:left;margin:10px 0 0"></p></div>
+    <div class="card"><h2>Races</h2><div class="lvls" id="lvls" style="margin-top:10px"></div></div>
+    <p class="hint">Drag to steer. Hit a white wave lip to jump, then tap TRICK (or swipe up / space) for spins. Land each trick before you touch the water, or you wipe out. Grab ? boxes for a Punch, Shield or Turbo and tap ITEM (or E) to use it. When the purple SPECIAL button fills up, tap it (or Q) for your surfer's own ability. M turns sound off. Dodge rocks, logs, jellyfish, sharks and fireballs. Later races take you onto ice, lava, fire and space.</p>
+  </div>
+</section>
+
+<section class="scr" id="shop" hidden>
+  <div class="wrap">
+    <div class="row"><h2>Board shop</h2><span class="cash" id="scash">$0</span></div>
+    <div class="card" style="text-align:center"><canvas id="boardPic" width="240" height="120" style="position:static;width:240px;height:120px"></canvas><div class="big" id="boardName" style="font-size:28px"></div><div class="hint" id="boardNext"></div></div>
+    <div id="stats" class="lvls"></div>
+    <button id="resetBtn" hidden>Reset board to level 0</button>
+    <button id="shopBack">Back</button>
+  </div>
+</section>
+
+<section class="scr" id="result" hidden>
+  <div class="wrap" style="text-align:center;margin-top:12vh">
+    <h1 id="rTitle"></h1>
+    <p id="rText" style="font-size:18px"></p>
+    <div class="cash" id="rCash"></div>
+    <button class="go" id="rBack">Continue</button>
+  </div>
+</section>
+
+<script>
+{
+// ---------- data & economy (all prices/rewards are named constants) ----------
+const PRIZES = [150, 80, 40, 10];         // by finishing place
+const BOSS_PRIZE = 600;
+const TRICK_CASH = 5;
+const PAD_BOOST = 3.5, TURBO_BOOST = 7, TRICK_BOOST = 2;   // m/s added on top of current speed
+const SP_FILL = 14, SP_TRICK = .12;                         // seconds to fill the special meter; bonus per landed trick
+const ITEMS = ['Punch', 'Shield', 'Turbo'];
+const SIZE = { rock: 1.3, log: 3.2, jelly: 1.1, shark: 1.2, fireball: 1.1, lip: 3.5, box: 1.2, boost: 1.8 };
+// Worlds: colours for the surface, edge markers, obstacles, and floating particles (snow, embers, stars).
+const THEMES = {
+  ocean: { curl: '#ffffff', sea: ['#11a3c4', '#0b6f8f'], line: '#ffffff30', buoy: ['#fff', '#ff5b4d'], rock: ['#5b6470', '#8a94a0'], log: ['#8b5a2b', '#c08a52'], fin: '#4a5866', foam: '#ffffff70' },
+  ice:   { curl: '#ffffff', sea: ['#d6f3ff', '#4f9fd0'], line: '#ffffff90', buoy: ['#fff', '#2f6fd6'], rock: ['#bfe6f7', '#ffffff'], log: ['#9fd8f0', '#e8fbff'], fin: '#111820', foam: '#ffffffb0', part: { c: '#fff', v: 60, r: 2.5 } },
+  lava:  { curl: '#ffe060', sea: ['#ff8a00', '#7a1000'], line: '#ffd00070', buoy: ['#222', '#ffb000'], rock: ['#141418', '#34343e'], log: ['#2a2a30', '#ff6a00'], fin: '#2a0d05', foam: '#ffe06080', part: { c: '#ffd23a', v: -25, r: 3.5 } },
+  fire:  { curl: '#fff6c0', sea: ['#ffd84a', '#e3300a'], line: '#fff3a080', buoy: ['#3a0d00', '#fff'], rock: ['#3a1a10', '#6a3020'], log: ['#2b1408', '#ff3d00'], fin: '#c21500', foam: '#ffffff80', part: { c: '#fff1a0', v: -90, r: 2 } },
+  space: { curl: '#c9b6ff', sea: ['#1c0b45', '#04010f'], line: '#9b7bff40', buoy: ['#7df9ff', '#ff5bd1'], rock: ['#6b5a7a', '#a493b8'], log: ['#3a2d5c', '#7df9ff'], fin: '#7df9ff', foam: '#b18cff60', part: { c: '#ffffff', v: 0, r: 1.6 } },
+};
+const MAX_LV = 10;
+const cost = lv => Math.round(40 * 1.55 ** lv / 10) * 10;
+const STATS = [
+  { id: 'speed', name: 'Speed', info: 'Higher top speed' },
+  { id: 'power', name: 'Strength', info: 'Rocks slow you less' },
+  { id: 'grip',  name: 'Grip', info: 'Steer faster' },
+];
+const TIERS = [
+  { n: 'Foam board', c: '#ffd98a', s: '#ff9f43' },
+  { n: 'Wood longboard', c: '#b9844c', s: '#7a4f24' },
+  { n: 'Fiberglass shortboard', c: '#4fd1c5', s: '#1b7f86' },
+  { n: 'Carbon gun', c: '#3a3f4b', s: '#ff5b4d' },
+  { n: 'Lightning board', c: '#fff04d', s: '#7b3cff', bolt: 1 },
+  { n: 'Shark tooth board', c: '#9aa7b4', s: '#ffffff', fin: 1 },
+  { n: 'Rainbow board', c: '#ff5bd1', s: '#22e0ff', bolt: 1 },
+  { n: 'Golden legend', c: '#ffc800', s: '#fff7c2', fin: 1 },
+];
+const UPS_PER_TIER = 4;
+const tierOf = lv => Math.min(TIERS.length - 1, Math.floor((lv.speed + lv.power + lv.grip) / UPS_PER_TIER));
+const CHARS = [
+  { name: 'Koa',    sp: 'wave',  perk: 'Wave Call',  info: 'Summons a wave under you for a huge jump with time for 4 tricks.', skin: '#c68642', hair: '#1b1b1b', shirt: '#ff5b4d' },
+  { name: 'Nyx',    sp: 'ghost', perk: 'Ghost Ride', info: 'Turns see-through for 3 seconds: nothing can hit you.', skin: '#f1c27d', hair: '#ffcc33', shirt: '#7b3cff' },
+  { name: 'Brutus', sp: 'quake', perk: 'Shockwave',  info: 'Knocks out every rival close by and pushes back the tsunami.', skin: '#8d5524', hair: '#3b2412', shirt: '#2e9e5b' },
+  { name: 'Blitz',  sp: 'dash',  perk: 'Blink Dash', info: 'Teleports you 15 m forward, past anything in the way.', skin: '#ffdbac', hair: '#ff6fb5', shirt: '#1e88e5' },
+];
+const LEVELS = [
+  { name: 'Sunny Bay',      len: 500, cpu: 15,   bad: .4,  kinds: ['rock'] },
+  { name: 'Coral Reef',     len: 650, cpu: 17.5, bad: .5,  kinds: ['rock', 'jelly'] },
+  { name: 'Storm Point',    len: 750, cpu: 19.5, bad: .55, kinds: ['rock', 'log', 'jelly'] },
+  { name: 'Shark Cove',     len: 850, cpu: 21.5, bad: .6,  kinds: ['rock', 'shark', 'log'] },
+  { name: 'Jellyfish Deep', len: 950, cpu: 23,   bad: .65, kinds: ['rock', 'shark', 'log', 'jelly'] },
+  { name: 'Frozen Glacier', len: 950, cpu: 23.5, bad: .65, kinds: ['rock', 'log', 'shark'], th: 'ice' },
+  { name: 'Lava Flow',      len: 1000, cpu: 24, bad: .65, kinds: ['rock', 'fireball', 'shark'], th: 'lava' },
+  { name: 'Fire Canyon',    len: 1000, cpu: 24.5, bad: .7, kinds: ['rock', 'fireball', 'log'], th: 'fire' },
+  { name: 'Galaxy Wave',    len: 1100, cpu: 25, bad: .7, kinds: ['rock', 'fireball', 'jelly', 'shark'], th: 'space' },
+  { name: 'Tsunami',        len: 1000, boss: true, bad: .5, kinds: ['rock', 'shark', 'log', 'jelly'] },
+];
+
+const SANDBOX = document.documentElement.dataset.mode === 'sandbox';   // test build: all open, big bank
+const SAVE_KEY = SANDBOX ? 'surf.sandbox' : 'surf.save';
+let save;
+try { save = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch {}
+save = Object.assign({ v: 1, cash: SANDBOX ? 999999 : 0, char: 0, best: [] }, save);
+save.lv = Object.assign({ speed: 0, power: 0, grip: 0 }, save.lv);
+const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} };
+
+// Every economy change goes through Meta.
+const Meta = {
+  unlocked: i => SANDBOX || i === 0 || save.best[i - 1] === 1,
+  raceResult(i, place, trickCash) {   // place 1..4, or 0 = lost to the tsunami
+    const prize = LEVELS[i].boss ? (place === 1 ? BOSS_PRIZE : 0) : PRIZES[place - 1];
+    const won = prize + trickCash;
+    save.cash += won;
+    if (place && (!save.best[i] || place < save.best[i])) save.best[i] = place;
+    store(); return won;
+  },
+  reset() { save.lv = { speed: 0, power: 0, grip: 0 }; save.cash = 999999; store(); },   // sandbox only
+  upgrade(stat) {
+    const lv = save.lv[stat], c = cost(lv);
+    if (lv >= MAX_LV || save.cash < c) return false;
+    save.cash -= c; save.lv[stat]++; store(); return true;
+  },
+};
+
+// ---------- race simulation (fixed 60 Hz) ----------
+const DT = 1 / 60, HALF = 10;             // track is 20 m wide
+let R = null;                             // current race
+
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+function makeRace(li) {
+  const L = LEVELS[li], ch = CHARS[save.char], r = rng(li * 977 + 13), objs = [];
+  for (let d = 40; d < L.len - 20; d += 6 + r() * 6) {
+    const k = r(), x = (r() * 2 - 1) * (HALF - 2);
+    const t = k < L.bad ? L.kinds[r() * L.kinds.length | 0] : k < L.bad + .2 ? 'lip' : k < L.bad + .32 ? 'box' : 'boost';
+    objs.push({ t, d, x, w: SIZE[t] });
+  }
+  const others = CHARS.map((c, i) => i).filter(i => i !== save.char);
+  return {
+    li, L, ch, objs, t: -3, over: false, place: 0, tricks: 0, cash: 0, pops: [],
+    p: { d: 0, x: 0, tx: 0, v: 0, z: 0, air: 0, airT: 0, spin: 0, trick: 0, n: 0, hit: 0, wipe: 0, next: 0, fin: 0, item: '', shield: 0, sp: 0, ghost: 0 },
+    cpus: L.boss ? [] : others.map((ci, k) => ({ ci, d: 0, x: (k - 1) * 5, v: 0, skill: .9 + k * .07 + r() * .05, surge: 0, fin: 0, stun: 0, cd: 2 })),
+    wave: L.boss ? -70 : null,
+  };
+}
+
+const vmax = () => 13 + 1.25 * save.lv.speed;
+
+function step() {
+  if (!R || R.over) return;
+  R.t += DT;
+  if (R.t < 0) return;                    // countdown
+  const p = R.p, ch = R.ch;
+  // speed
+  const top = vmax();
+  if (p.wipe > 0) { p.wipe -= DT; p.v = Math.min(p.v, top * .35); }
+  else if (p.v > top) p.v += (top - p.v) * .6 * DT;
+  else p.v = Math.min(top, p.v + 7 * DT);
+  // steering
+  const steer = 7 + 1.3 * save.lv.grip;
+  p.x += Math.max(-steer * DT, Math.min(steer * DT, p.tx - p.x));
+  p.x = Math.max(-HALF + 1, Math.min(HALF - 1, p.x));
+  const d0 = p.d; p.d += p.v * DT;
+  p.hit = Math.max(0, p.hit - DT); p.ghost = Math.max(0, p.ghost - DT);
+  p.sp = Math.min(1, p.sp + DT / SP_FILL);
+  // air & tricks
+  if (p.air > 0) {
+    p.air -= DT;
+    if (p.trick > 0) {
+      p.trick -= DT; p.spin += DT * 2 * Math.PI / p.trickT;
+      if (p.trick <= 0) { p.n++; p.spin = 0; if (p.next) { p.next = 0; startTrick(); } }
+    }
+    p.z = Math.sin(Math.PI * Math.max(0, p.air) / p.airT);
+    if (p.air <= 0) land();
+  }
+  // objects crossed this step
+  if (p.air <= 0) for (const o of R.objs) {
+    if (o.d <= d0 || o.d > p.d || o.used || Math.abs(ox(o) - p.x) > o.w + .6) continue;
+    if (L_BAD.includes(o.t)) {
+      if (p.hit > 0 || p.ghost > 0) continue;
+      p.hit = 1;
+      if (p.shield) { p.shield = 0; pop('Blocked!', '#7df9ff'); sfx('item'); continue; }
+      if (o.t === 'jelly' || o.t === 'fireball') { p.wipe = .9; pop(o.t === 'jelly' ? 'Stung!' : 'Burned!', '#ff8ad8'); sfx('sting'); continue; }
+      p.v *= Math.min(.85, (o.t === 'shark' ? .2 : .35) + .05 * save.lv.power);
+      pop(o.t === 'shark' ? 'Shark bite!' : 'Ouch!', '#ff5b4d'); sfx('hit');
+    } else if (o.t === 'box') { o.used = 1; if (!p.item) { p.item = pickItem(); pop(p.item + '!', '#ffd98a'); sfx('item'); } }
+    else if (o.t === 'boost') { p.v = Math.max(p.v, top) + PAD_BOOST; pop('Boost!', '#7df9ff'); o.used = 1; sfx('boost'); }
+    else if (o.t === 'lip') { p.airT = p.air = 1.15; p.n = 0; pop('Air!', '#fff'); sfx('jump'); }
+  }
+  // rivals
+  for (const c of R.cpus) {
+    if (c.fin) continue;
+    const ct = R.L.cpu * c.skill + (c.surge > 0 ? 5 : 0);
+    c.surge -= DT;
+    if (Math.random() < DT / 4) c.surge = Math.random() < .7 ? 1.2 : -1;   // random boosts and stumbles
+    c.v += Math.max(-8 * DT, Math.min(6 * DT, (c.surge < 0 && c.surge > -1 ? ct * .5 : ct) - c.v));
+    if (c.stun > 0) { c.stun -= DT; c.v = Math.min(c.v, ct * .25); }
+    c.d += c.v * DT; c.x = Math.sin(R.t * .5 + c.ci * 2) * (HALF - 3);
+    c.cd -= DT;
+    if (c.cd <= 0 && c.stun <= 0 && Math.abs(c.d - p.d) < 3 && Math.abs(c.x - p.x) < 4 && Math.random() < DT * 1.5) {
+      c.cd = 4;   // rivals punch back
+      if (p.ghost > 0) {} else if (p.shield) { p.shield = 0; pop('Blocked!', '#7df9ff'); } else { p.wipe = .7; pop(CHARS[c.ci].name + ' punched you!', '#ff5b4d'); sfx('punch'); }
+    }
+    if (c.d >= R.L.len) c.fin = R.t;
+  }
+  // tsunami
+  if (R.wave !== null) {
+    R.wave += (15.5 + R.t * .11) * DT;
+    if (R.wave >= p.d) return finish(0);
+  }
+  if (p.d >= R.L.len) finish(1 + R.cpus.filter(c => c.fin).length);
+  R.pops = R.pops.filter(o => (o.t -= DT) > 0);
+}
+
+const L_BAD = ['rock', 'log', 'jelly', 'shark', 'fireball'];
+const ox = o => o.t === 'shark' ? o.x + Math.sin(R.t * 1.4 + o.d) * 4 : o.x;   // sharks swim side to side
+const pickItem = () => (R.L.boss ? ITEMS.slice(1) : ITEMS)[Math.random() * (R.L.boss ? 2 : 3) | 0];
+function useItem() {
+  const p = R && R.p;
+  if (!p || !p.item || R.over || R.t < 0) return;
+  const it = p.item; p.item = '';
+  if (it === 'Shield') { p.shield = 1; pop('Shield up!', '#7df9ff'); sfx('item'); }
+  else if (it === 'Turbo') { p.v = Math.max(p.v, vmax()) + TURBO_BOOST; pop('TURBO!', '#ffd98a'); sfx('boost'); }
+  else {
+    const c = R.cpus.filter(c => !c.fin && Math.abs(c.d - p.d) < 8).sort((a, b) => Math.abs(a.d - p.d) - Math.abs(b.d - p.d))[0];
+    if (c) { c.stun = 1.6; pop('POW!', '#ff5b4d'); sfx('punch'); } else pop('Missed!', '#fff');
+  }
+}
+function special() {
+  const p = R && R.p;
+  if (!p || p.sp < 1 || R.over || R.t < 0) return;
+  p.sp = 0; sfx('special');
+  const k = R.ch.sp;
+  if (k === 'wave') { p.airT = p.air = 1.8; p.n = 0; p.trick = 0; pop('Wave Call!', '#7df9ff'); }
+  else if (k === 'ghost') { p.ghost = 3; pop('Ghost Ride!', '#d9c8ff'); }
+  else if (k === 'quake') {
+    R.cpus.forEach(c => { if (Math.abs(c.d - p.d) < 15) c.stun = 1.8; });
+    if (R.wave !== null) R.wave -= 15;
+    pop('SHOCKWAVE!', '#ffd98a');
+  } else { p.d = Math.min(R.L.len, p.d + 15); p.hit = .4; pop('Blink!', '#7df9ff'); }
+}
+function startTrick() { sfx('trick'); const p = R.p; p.trickT = .42; p.trick = p.trickT; }
+function trick() {
+  const p = R ? R.p : null;
+  if (!p || R.over || R.t < 0 || p.air <= 0) return;
+  if (p.trick > 0) p.next = 1; else startTrick();
+}
+function land() {
+  const p = R.p; p.air = 0; p.z = 0;
+  if (p.trick > 0) { p.trick = 0; p.spin = 0; p.wipe = 1.2; p.next = 0; pop('Wipeout!', '#ff5b4d'); sfx('wipe'); return; }
+  sfx('land');
+  if (p.n) {
+    p.v += TRICK_BOOST * p.n; p.sp = Math.min(1, p.sp + SP_TRICK * p.n); R.tricks += p.n; R.cash += TRICK_CASH * p.n;
+    pop(p.n > 2 ? `Insane x${p.n}!` : p.n > 1 ? `Double spin!` : 'Spin!', '#ffd98a');
+  }
+}
+function pop(s, c) { R.pops.push({ s, c, t: 1, x: R.p.x }); }
+
+function finish(place) {
+  R.over = true; R.place = place; music(0); sfx(place === 1 ? 'win' : 'lose');
+  const won = Meta.raceResult(R.li, place, R.cash);
+  const r = R; setTimeout(() => R === r && showResult(place, won), 700);
+}
+
+// ---------- sound (Web Audio, synthesized) ----------
+let AC = null, master, noiseBuf, musicT = null, surfNoise = null;
+function audio() {   // browsers only allow audio after a tap or key
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  master = AC.createGain(); master.gain.value = save.mute ? 0 : .8; master.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function tone(f0, f1, dur, type, vol, at = 0) {
+  const t = AC.currentTime + at, o = AC.createOscillator(), gn = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(gn).connect(master); o.start(t); o.stop(t + dur);
+}
+function noise(f0, f1, dur, vol, at = 0) {
+  const t = AC.currentTime + at, src = AC.createBufferSource(), bp = AC.createBiquadFilter(), gn = AC.createGain();
+  src.buffer = noiseBuf; bp.type = 'bandpass'; bp.Q.value = 1.2;
+  bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.001, t + dur);
+  src.connect(bp).connect(gn).connect(master); src.start(t); src.stop(t + dur);
+}
+const SFX = {
+  boost: () => { tone(220, 880, .4, 'sawtooth', .12); noise(500, 3000, .4, .2); },
+  jump: () => noise(400, 2500, .35, .35),
+  land: () => noise(1500, 250, .45, .4),
+  trick: () => { tone(660, 990, .08, 'square', .07); tone(990, 1320, .08, 'square', .07, .07); },
+  hit: () => { tone(170, 45, .3, 'triangle', .5); noise(600, 100, .25, .3); },
+  sting: () => tone(1000, 250, .3, 'square', .08),
+  wipe: () => { noise(900, 120, .9, .5); tone(300, 80, .6, 'sawtooth', .08); },
+  item: () => { tone(880, 880, .08, 'triangle', .2); tone(1320, 1320, .15, 'triangle', .2, .08); },
+  punch: () => { noise(350, 70, .2, .7); tone(120, 50, .15, 'sine', .5); },
+  special: () => { tone(300, 1800, .6, 'sine', .25); noise(2000, 6000, .6, .15); },
+  beep: () => tone(440, 440, .15, 'square', .1),
+  go: () => tone(880, 880, .4, 'square', .1),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .25, 'square', .09, i * .12)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, f * .98, .3, 'triangle', .2, i * .18)),
+};
+function sfx(k) { if (AC && !save.mute) SFX[k](); }
+// surf-rock loop: bass, drums and a tremolo lead; faster and darker for the boss
+function music(on) {
+  clearInterval(musicT); musicT = null;
+  if (surfNoise) { surfNoise.stop(); surfNoise = null; }
+  if (!on || !AC) return;
+  const boss = R && R.L.boss, bpm = boss ? 172 : 146, step = 60 / bpm / 4;
+  const roots = boss ? [110, 130.8, 98, 103.8] : [110, 146.8, 164.8, 146.8];
+  const lead = boss ? [0, 3, 7, 10, 12, 10, 7, 3] : [0, 4, 7, 9, 12, 9, 7, 4];
+  let n = 0, next = AC.currentTime + .05;
+  musicT = setInterval(() => {
+    if (save.mute) { next = AC.currentTime + .05; return; }
+    while (next < AC.currentTime + .15) {
+      const at = next - AC.currentTime, s16 = n % 16, root = roots[(n >> 4) % 4];
+      if ([0, 3, 6, 8, 11, 14].includes(s16)) tone(root, root * .99, step * 1.6, 'sawtooth', .07, at);
+      if (s16 % 8 === 0) tone(150, 40, .18, 'sine', .45, at);
+      if (s16 % 8 === 4) noise(1800, 900, .14, .25, at);
+      if (s16 % 2 === 0) noise(8000, 7000, .04, .06, at);
+      if (s16 % 2 === 0) { const f = root * 4 * 2 ** (lead[(n >> 1) % 8] / 12); tone(f, f, step * .9, 'square', .025, at); }
+      next += step; n++;
+    }
+  }, 40);
+  // the sea: low rolling noise
+  surfNoise = AC.createBufferSource(); surfNoise.buffer = noiseBuf; surfNoise.loop = true;
+  const lp = AC.createBiquadFilter(), gn = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain();
+  lp.type = 'lowpass'; lp.frequency.value = 450; gn.gain.value = .06; lfo.frequency.value = .15; lg.gain.value = .05;
+  lfo.connect(lg).connect(gn.gain); surfNoise.connect(lp).connect(gn).connect(master);
+  surfNoise.start(); lfo.start(); surfNoise.onended = () => lfo.stop();
+}
+function setMute(m) { save.mute = m; store(); if (master) master.gain.value = m ? 0 : .8; $('muteBtn').textContent = m ? 'Sound: off' : 'Sound: on'; }
+
+// ---------- drawing ----------
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W, H, S, dpr;
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+  S = W / (2 * HALF + 2);                 // pixels per metre
+}
+addEventListener('resize', resize); resize();
+
+function drawSurfer(ctx, x, y, s, ch, tier, ang, z, spin) {
+  ctx.save(); ctx.translate(x, y);
+  if (z > 0) { ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(z * 10, z * 22, s * .5, s * 1.1, 0, 0, 7); ctx.fill(); }
+  const k = 1 + z * .45; ctx.translate(0, -z * 18); ctx.scale(k, k); ctx.rotate(ang + spin);
+  const T = TIERS[tier], L = s * 1.25, B = s * .42;
+  // shortboard outline: pointed nose up, widest just behind the middle, squash tail
+  const board = () => { ctx.beginPath(); ctx.moveTo(0, -L); ctx.bezierCurveTo(B * .9, -L * .75, B * 1.05, -L * .1, B, L * .45);
+    ctx.quadraticCurveTo(B * .85, L * .95, B * .35, L); ctx.lineTo(-B * .35, L); ctx.quadraticCurveTo(-B * .85, L * .95, -B, L * .45);
+    ctx.bezierCurveTo(-B * 1.05, -L * .1, -B * .9, -L * .75, 0, -L); };
+  const rg = ctx.createLinearGradient(-B, 0, B, 0);
+  rg.addColorStop(0, T.s); rg.addColorStop(.22, T.c); rg.addColorStop(.78, T.c); rg.addColorStop(1, T.s);
+  board(); ctx.fillStyle = rg; ctx.fill(); ctx.strokeStyle = '#0005'; ctx.lineWidth = Math.max(1, s * .05); ctx.stroke();
+  ctx.save(); board(); ctx.clip();
+  if (T.fin) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-B, -L * .2); ctx.lineTo(B, -L * .45); ctx.lineTo(B, -L * .3); ctx.lineTo(-B, -L * .05); ctx.fill(); }
+  if (T.bolt) { ctx.fillStyle = T.s; ctx.beginPath(); ctx.moveTo(-s*.1,-s*.6); ctx.lineTo(s*.2,-s*.15); ctx.lineTo(-s*.05,-s*.1); ctx.lineTo(s*.12,s*.4); ctx.lineTo(-s*.2,-s*.05); ctx.lineTo(0,-s*.1); ctx.fill(); }
+  ctx.fillStyle = '#ffffff55'; ctx.beginPath(); ctx.ellipse(-B * .4, -L * .45, B * .18, L * .35, -.08, 0, 7); ctx.fill();   // gloss
+  ctx.restore();
+  ctx.strokeStyle = '#0004'; ctx.lineWidth = Math.max(1, s * .03); ctx.beginPath(); ctx.moveTo(0, -L * .97); ctx.lineTo(0, L); ctx.stroke();   // stringer
+  ctx.fillStyle = '#222a'; ctx.beginPath(); ctx.roundRect(-B * .6, L * .62, B * 1.2, L * .3, s * .08); ctx.fill();   // tail pad
+  ctx.strokeStyle = '#111c'; ctx.lineWidth = Math.max(1, s * .04); ctx.beginPath(); ctx.moveTo(0, L); ctx.quadraticCurveTo(B * 1.4, L * 1.1, B * .5, L * .5); ctx.stroke();   // leash
+  // rider in a sideways stance: feet along the stringer, arms out for balance
+  ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(0, -s * .45, s * .12, s * .17, 0, 0, 7); ctx.ellipse(0, s * .55, s * .12, s * .17, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = ch.skin; ctx.lineCap = 'round'; ctx.lineWidth = s * .15;
+  ctx.beginPath(); ctx.moveTo(0, -s * .25); ctx.lineTo(-s * .55, -s * .6); ctx.moveTo(0, s * .3); ctx.lineTo(s * .6, s * .55); ctx.stroke();
+  ctx.fillStyle = ch.shirt; ctx.beginPath(); ctx.ellipse(0, 0, s * .26, s * .46, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(s * .02, -s * .05, s * .22, 0, 7); ctx.fill();
+  ctx.fillStyle = ch.hair; ctx.beginPath(); ctx.arc(s * .02, -s * .05, s * .22, Math.PI * .6, Math.PI * 1.9); ctx.fill();
+  ctx.restore();
+}
+
+function wake(x, y, s, a) {   // V of white water behind a moving surfer
+  if (a <= 0) return;
+  g.strokeStyle = `rgba(255,255,255,${Math.min(.7, a)})`; g.lineWidth = s * .25; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x - s * .3, y + s * 1.2); g.lineTo(x - s * 1.1, y + s * 3.6); g.moveTo(x + s * .3, y + s * 1.2); g.lineTo(x + s * 1.1, y + s * 3.6); g.stroke();
+}
+function draw() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!R) { g.fillStyle = '#0b6f8f'; g.fillRect(0, 0, W, H); return; }
+  const p = R.p, PY = H * .68;
+  const sx = x => W / 2 + x * S, sy = d => PY - (d - p.d) * S;
+  // sea
+  const th = THEMES[R.L.th || 'ocean'];
+  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, th.sea[0]); grd.addColorStop(1, th.sea[1]);
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  if (th.part) {   // stateless particles: position from index, time and distance travelled
+    g.fillStyle = th.part.c;
+    for (let i = 0; i < 50; i++) {
+      const hx = (Math.sin(i * 91.7) + 1) / 2, hy = (Math.sin(i * 37.3) + 1) / 2;
+      const y = ((hy * H + R.t * th.part.v + p.d * S * (th.part.v ? 1 : .3)) % H + H) % H;
+      g.globalAlpha = .4 + .6 * ((i * 7) % 10) / 10; g.beginPath(); g.arc(hx * W + Math.sin(R.t + i) * 6, y, th.part.r * (1 + i % 3 * .4), 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  const bw = W * .14, cg = g.createLinearGradient(0, 0, bw * 2.4, 0);
+  cg.addColorStop(0, th.curl); cg.addColorStop(.35, th.sea[1]); cg.addColorStop(1, th.sea[1] + '00');
+  g.fillStyle = cg; g.fillRect(0, 0, bw * 2.4, H);
+  const rg2 = g.createLinearGradient(W * .6, 0, W, 0); rg2.addColorStop(0, '#0000'); rg2.addColorStop(1, '#0003');
+  g.fillStyle = rg2; g.fillRect(W * .6, 0, W * .4, H);
+  g.fillStyle = th.curl;   // white water of the breaking lip
+  for (let d = Math.floor(p.d - H / S); d < p.d + H / S; d += 1.2) {
+    const y = sy(d); if (y < -30 || y > H + 30) continue;
+    g.globalAlpha = .55 + .4 * Math.sin(d * 2.3); g.beginPath();
+    g.arc(bw * .35 + Math.sin(d * 1.7 + R.t * 3) * bw * .18, y, bw * .32 * (.7 + .3 * Math.sin(d * 3.1)), 0, 7); g.fill();
+  }
+  for (let i = 0; i < 30; i++) {   // spray thrown off the lip
+    const k = (R.t * .9 + i / 30) % 1;
+    g.globalAlpha = 1 - k; g.beginPath(); g.arc(bw * .5 + k * bw * 1.6, (i * 97 % H) - k * 30, 2.5, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  if (p.v > vmax() + 1) {   // speed streaks while boosted
+    g.strokeStyle = '#ffffff70'; g.lineWidth = 2;
+    for (let i = 0; i < 14; i++) { const x = (i * 131) % W, y = ((R.t * 1400 + i * 211) % (H + 200)) - 100; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 90); g.stroke(); }
+  }
+  g.strokeStyle = th.line; g.lineWidth = 3;
+  for (let d = Math.floor((p.d - H / S) / 6) * 6; d < p.d + H / S; d += 6) {
+    const y = sy(d); g.beginPath();
+    for (let x = 0; x <= W; x += 16) g.lineTo(x, y + Math.sin(x * .03 + d) * 5);
+    g.stroke();
+  }
+  // track edges: buoy lines
+  for (let d = Math.floor((p.d - H / S) / 5) * 5; d < p.d + H / S; d += 5) for (const e of [-HALF, HALF]) {
+    g.fillStyle = th.buoy[(d / 5) % 2 ? 0 : 1]; g.beginPath(); g.arc(sx(e), sy(d), S * .35, 0, 7); g.fill();
+  }
+  // finish line
+  const fy = sy(R.L.len);
+  if (fy > -40 && fy < H + 40) for (let i = 0; i < 22; i++) for (let j = 0; j < 2; j++) {
+    g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(sx(-HALF) + i * S * 20 / 22, fy - j * S * .9, S * 20 / 22 + 1, S * .9);
+  }
+  // objects
+  for (const o of R.objs) {
+    const y = sy(o.d); if (y < -60 || y > H + 60) continue;
+    const x = sx(ox(o)), w = o.w * S;
+    if (o.t === 'log') {
+      g.fillStyle = th.foam; g.fillRect(x - w - 4, y - S * .5, w * 2 + 8, S * 1.2);
+      g.fillStyle = th.log[0]; g.beginPath(); g.roundRect(x - w, y - S * .4, w * 2, S * .8, S * .4); g.fill();
+      g.fillStyle = th.log[1]; g.beginPath(); g.ellipse(x + w - S * .3, y, S * .25, S * .35, 0, 0, 7); g.fill();
+    } else if (o.t === 'fireball') {
+      const f = 1 + Math.sin(R.t * 12 + o.d) * .12;
+      g.fillStyle = '#ff3d00b0'; g.beginPath(); g.arc(x, y, w * 1.1 * f, 0, 7); g.fill();
+      g.fillStyle = '#ffb300'; g.beginPath(); g.arc(x, y, w * .75 * f, 0, 7); g.fill();
+      g.fillStyle = '#fff6c0'; g.beginPath(); g.arc(x, y, w * .35, 0, 7); g.fill();
+    } else if (o.t === 'jelly') {
+      g.strokeStyle = '#ff8ad8'; g.lineWidth = 2;
+      for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * w * .3, y); g.quadraticCurveTo(x + k * w * .4 + Math.sin(R.t * 4 + k) * 4, y + w * .8, x + k * w * .3, y + w * 1.4); g.stroke(); }
+      g.fillStyle = '#ff8ad8c0'; g.beginPath(); g.arc(x, y, w * .8, Math.PI, 0); g.fill();
+    } else if (o.t === 'shark') {
+      g.strokeStyle = '#ffffff90'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - w * .8, y + w * .6); g.quadraticCurveTo(x, y + w * .1, x + w * .8, y + w * .6); g.stroke();
+      g.fillStyle = th.fin; g.beginPath(); g.moveTo(x - w * .7, y + w * .4); g.lineTo(x + w * .1, y - w * 1.2); g.lineTo(x + w * .7, y + w * .4); g.fill();
+    } else if (o.t === 'box') {
+      if (o.used) continue;
+      g.save(); g.translate(x, y); g.rotate(R.t * 2); g.fillStyle = '#ffd98a'; g.strokeStyle = '#ff5b4d'; g.lineWidth = 3;
+      g.fillRect(-w, -w, w * 2, w * 2); g.strokeRect(-w, -w, w * 2, w * 2);
+      g.fillStyle = '#ff5b4d'; g.font = `${w * 1.6}px "Lilita One",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 2); g.restore();
+    } else if (o.t === 'rock') {
+      g.fillStyle = th.foam; g.beginPath(); g.ellipse(x, y + 3, w * 1.25, w * .9, 0, 0, 7); g.fill();
+      g.fillStyle = th.rock[0]; g.beginPath(); g.ellipse(x, y, w, w * .75, 0, 0, 7); g.fill();
+      g.fillStyle = th.rock[1]; g.beginPath(); g.ellipse(x - w * .25, y - w * .2, w * .45, w * .3, 0, 0, 7); g.fill();
+    } else if (o.t === 'lip') {
+      g.fillStyle = '#e8fbff'; g.beginPath(); g.moveTo(x - w, y + 6); g.quadraticCurveTo(x, y - 22, x + w, y + 6); g.quadraticCurveTo(x, y - 6, x - w, y + 6); g.fill();
+      g.fillStyle = '#ffffff90'; g.fillRect(x - w, y + 4, w * 2, 5);
+    } else if (!o.used) {
+      g.save(); g.shadowColor = '#7df9ff'; g.shadowBlur = 14 + Math.sin(R.t * 8) * 6;
+      g.fillStyle = '#7df9ff30'; g.beginPath(); g.roundRect(x - w, y - 30, w * 2, 40, 10); g.fill();
+      g.strokeStyle = (R.t * 6 | 0) % 2 ? '#7df9ff' : '#ffffff'; g.lineWidth = 5; g.lineCap = 'round';
+      for (const k of [0, 14]) { g.beginPath(); g.moveTo(x - w * .7, y + 8 + k - 14); g.lineTo(x, y - 6 + k - 14); g.lineTo(x + w * .7, y + 8 + k - 14); g.stroke(); }
+      g.restore();
+    }
+  }
+  // rivals then player
+  const tierP = tierOf(save.lv);
+  for (const c of R.cpus) { const y = sy(c.d); if (y > -40 && y < H + 40) wake(sx(c.x), y, S * 1.1, c.v / 30), drawSurfer(g, sx(c.x), y, S * 1.1, CHARS[c.ci], Math.min(TIERS.length - 1, R.li + 1), 0, 0, c.stun > 0 ? c.stun * 9 : 0); }
+  const blink = p.hit > 0 && (R.t * 12 | 0) % 2;
+  if (p.z <= 0) wake(sx(p.x), PY, S * 1.15, p.v / 30);
+  g.globalAlpha = p.ghost > 0 ? .45 : 1;
+  if (!blink) drawSurfer(g, sx(p.x), PY, S * 1.15, R.ch, tierP, (p.tx - p.x) * .05, p.z, p.spin);
+  g.globalAlpha = 1;
+  if (p.shield) { g.strokeStyle = '#7df9ffc0'; g.lineWidth = 4; g.beginPath(); g.arc(sx(p.x), PY - p.z * 18, S * 1.8, 0, 7); g.stroke(); }
+  // tsunami
+  if (R.wave !== null) {
+    const wy = sy(R.wave);
+    if (wy < H + 80) {
+      const wg = g.createLinearGradient(0, wy, 0, H); wg.addColorStop(0, '#0a3d62'); wg.addColorStop(1, '#021a2b');
+      g.fillStyle = wg; g.beginPath(); g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 12) g.lineTo(x, wy + Math.sin(x * .05 + R.t * 6) * 8);
+      g.lineTo(W, H); g.fill();
+      g.fillStyle = '#fff'; for (let x = 0; x <= W; x += 18) { g.beginPath(); g.arc(x, wy + Math.sin(x * .05 + R.t * 6) * 8, 8 + Math.sin(x + R.t * 9) * 3, 0, 7); g.fill(); }
+    }
+  }
+  // popups
+  g.textAlign = 'center'; g.font = '26px "Lilita One",sans-serif';
+  for (const o of R.pops) { g.fillStyle = o.c; g.globalAlpha = Math.min(1, o.t * 2); g.fillText(o.s, sx(o.x), PY - 60 - (1 - o.t) * 50); }
+  g.globalAlpha = 1;
+}
+
+// ---------- HUD & screens ----------
+const $ = id => document.getElementById(id);
+const ord = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
+function hud() {
+  if (!R) return;
+  const p = R.p;
+  $('place').textContent = R.L.boss ? Math.max(0, Math.round(p.d - R.wave)) + ' m' : ord(1 + R.cpus.filter(c => c.d > p.d).length);
+  $('sub').textContent = R.L.boss ? 'ahead of the tsunami' : Math.round(p.v * 3.6) + ' km/h';
+  $('hcash').textContent = '$' + (save.cash + R.cash);
+  $('trick').className = p.air > 0 ? 'on' : '';
+  $('item').textContent = p.item || 'ITEM'; $('item').disabled = !p.item;
+  $('special').disabled = p.sp < 1; $('special').textContent = R.ch.perk;
+  $('special').style.background = `conic-gradient(#7b3cff ${p.sp * 360}deg, #3a2a66 0)`;
+  const cd = R.t < 0 ? Math.ceil(-R.t) : 0;
+  if (cd !== R.beep) { R.beep = cd; sfx(cd ? 'beep' : 'go'); }
+  const dots = [{ d: p.d, c: CHARS[save.char].shirt }, ...R.cpus.map(c => ({ d: c.d, c: CHARS[c.ci].shirt }))];
+  if (R.wave !== null) dots.push({ d: Math.max(0, R.wave), c: '#021a2b' });
+  $('prog').innerHTML = dots.map(o => `<i style="left:${Math.min(100, o.d / R.L.len * 100)}%;background:${o.c}"></i>`).join('');
+  $('msg').textContent = R.t < 0 ? Math.ceil(-R.t) : R.t < .7 ? 'GO!' : '';
+}
+
+function show(id) {
+  for (const s of ['menu', 'shop', 'result']) $(s).hidden = s !== id;
+  const racing = !id; $('hud').hidden = $('prog').hidden = $('trick').hidden = $('item').hidden = $('special').hidden = !racing;
+  if (!racing) $('msg').textContent = '';
+  if (id === 'menu') menu(); if (id === 'shop') shop();
+}
+
+function charIcon(ch) {
+  const c = document.createElement('canvas'); c.width = c.height = 108;
+  const x = c.getContext('2d'); x.scale(2, 2); drawSurfer(x, 27, 30, 20, ch, 0, 0, 0, 0); return c;
+}
+function menu() {
+  $('mcash').textContent = '$' + save.cash;
+  $('chars').innerHTML = CHARS.map((c, i) => `<button class="char" data-i="${i}" aria-pressed="${i === save.char}"><span></span><b>${c.name}</b><small>${c.perk}</small></button>`).join('');
+  $('charInfo').textContent = `${CHARS[save.char].perk}: ${CHARS[save.char].info}`;
+  $('chars').querySelectorAll('.char').forEach((b, i) => b.firstChild.replaceWith(charIcon(CHARS[i])));
+  $('lvls').innerHTML = LEVELS.map((l, i) => {
+    const b = save.best[i], u = Meta.unlocked(i);
+    const note = !u ? 'Win the last race to unlock' : l.boss ? (b ? 'Survived!' : 'Outrun the wave · $' + BOSS_PRIZE) : b ? 'Best: ' + ord(b) : 'Win $' + PRIZES[0];
+    return `<button class="lvl${l.boss ? ' boss' : ''}" data-i="${i}" ${u ? '' : 'disabled'} style="border-left:10px solid ${THEMES[l.th || 'ocean'].sea[1]}"><span>${l.boss ? 'BOSS: ' : ''}${l.name}</span><small>${note}</small></button>`;
+  }).join('');
+}
+function shop() {
+  $('scash').textContent = '$' + save.cash;
+  const t = tierOf(save.lv), b = $('boardPic').getContext('2d');
+  b.clearRect(0, 0, 240, 120); b.save(); b.translate(120, 60); b.rotate(Math.PI / 2); drawSurfer(b, 0, 0, 44, { shirt: '#0000', skin: '#0000', hair: '#0000' }, t, 0, 0, 0); b.restore();
+  $('boardName').textContent = TIERS[t].n;
+  const total = save.lv.speed + save.lv.power + save.lv.grip;
+  $('boardNext').textContent = t < TIERS.length - 1 ? `Evolves into ${TIERS[t + 1].n} after ${(t + 1) * UPS_PER_TIER - total} more upgrades` : 'Fully evolved!';
+  $('stats').innerHTML = STATS.map(s => {
+    const lv = save.lv[s.id], max = lv >= MAX_LV, c = cost(lv);
+    return `<div class="card stat"><div><b>${s.name}</b> · Lv ${lv}<br><small>${s.info}</small></div><button data-s="${s.id}" ${max || save.cash < c ? 'disabled' : ''}>${max ? 'Max' : '$' + c}</button><div class="bar"><i style="width:${lv / MAX_LV * 100}%"></i></div></div>`;
+  }).join('');
+}
+function showResult(place, won) {
+  const boss = R.L.boss;
+  $('rTitle').textContent = boss ? (place ? 'You escaped!' : 'Swallowed by the tsunami!') : place === 1 ? 'You win!' : ord(place) + ' place';
+  $('rText').textContent = `${R.tricks} trick${R.tricks === 1 ? '' : 's'} landed.` + (!boss && place > 1 ? ' Upgrade your board and try again.' : boss && !place ? ' Get a faster board and do more tricks.' : '');
+  $('rCash').textContent = '+$' + won;
+  show('result');
+}
+function start(i) { audio(); R = makeRace(i); show(null); music(1); }
+
+$('chars').onclick = e => { const b = e.target.closest('.char'); if (b) { save.char = +b.dataset.i; store(); menu(); } };
+$('lvls').onclick = e => { const b = e.target.closest('.lvl'); if (b) start(+b.dataset.i); };
+$('stats').onclick = e => { const b = e.target.closest('[data-s]'); if (b && Meta.upgrade(b.dataset.s)) shop(); };
+$('shopBtn').onclick = () => show('shop');
+$('resetBtn').hidden = !SANDBOX; $('resetBtn').onclick = () => { Meta.reset(); shop(); };
+if (SANDBOX) document.querySelector('#menu h1').textContent = 'Surf race: sandbox';
+$('shopBack').onclick = $('rBack').onclick = () => { music(0); R = null; show('menu'); };
+$('muteBtn').onclick = () => setMute(!save.mute); setMute(!!save.mute);
+
+// ---------- input ----------
+let sy0 = null, keys = {};
+const toWorld = cx => (cx - W / 2) / S;
+cv.addEventListener('pointerdown', e => { sy0 = e.clientY; if (R) R.p.tx = toWorld(e.clientX); });
+cv.addEventListener('pointermove', e => {
+  if (!R || (e.pointerType === 'mouse' && !e.buttons)) return;
+  R.p.tx = toWorld(e.clientX);
+  if (sy0 !== null && sy0 - e.clientY > 50) { trick(); sy0 = null; }   // swipe up
+});
+addEventListener('pointerup', () => sy0 = null);
+$('trick').addEventListener('pointerdown', e => { e.preventDefault(); trick(); });
+$('item').addEventListener('pointerdown', e => { e.preventDefault(); useItem(); });
+$('special').addEventListener('pointerdown', e => { e.preventDefault(); special(); });
+addEventListener('pointerdown', audio, true);
+addEventListener('keydown', e => {
+  audio();
+  if (e.key === 'q' || e.key === 'Shift') special();
+  if (e.key === 'm') setMute(!save.mute);
+  keys[e.key] = 1;
+  if ([' ', 'ArrowUp', 'w'].includes(e.key)) { e.preventDefault(); trick(); }
+  if (['e', 'Enter', 'ArrowDown'].includes(e.key)) { e.preventDefault(); useItem(); }
+});
+addEventListener('keyup', e => keys[e.key] = 0);
+
+// ---------- loop ----------
+let last = performance.now(), acc = 0;
+function frame(now) {
+  acc = Math.min(.25, acc + (now - last) / 1000); last = now;
+  while (acc >= DT) {
+    if (R) { const k = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0); if (k) R.p.tx = R.p.x + k * 3; }
+    step(); acc -= DT;
+  }
+  draw(); hud(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+show('menu');
+
+window.SURF = { save, Meta, LEVELS, TIERS, CHARS, cost, tierOf, step, trick, useItem, special, start, race: () => R };
+}
+</script>
+</body>
+</html>

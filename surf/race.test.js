@@ -1,6 +1,6 @@
 (async () => {
   const assert = (c, msg) => { if (!c) throw new Error('ASSERT: ' + msg); };
-  const { save, Meta, start, step, trick, useItem, race, cost, LEVELS } = SURF;
+  const { save, Meta, start, step, trick, useItem, special, race, cost, LEVELS, CHARS } = SURF;
   const B = LEVELS.length - 1;
   const run = (secs, f) => { for (let i = 0; i < 60 * secs; i++) { f && f(); step(); } };
   assert(save.cash === 0 && !Meta.unlocked(1) && !Meta.unlocked(B), 'fresh save, only race 1 open');
@@ -20,6 +20,16 @@
   assert(c.stun > 0 && !q.item, 'punch stuns rival');
   q.shield = 1; race().objs.push({ t: 'rock', d: q.d + .1, x: q.x, w: 1.3 }); const v0 = q.v; step();
   assert(!q.shield && q.v >= v0 * .9, 'shield blocks rock');
+  // Specials: each surfer's ability needs a full meter and does its own thing.
+  const sp = {};
+  for (let i = 0; i < CHARS.length; i++) {
+    save.char = i; start(1); run(3.5); const pp = race().p;
+    special(); assert(pp.sp < 1 && !pp.ghost && !pp.air, 'special needs a full meter');
+    pp.sp = 1; race().cpus.forEach(c => c.d = pp.d + 3); const d0 = pp.d; special();
+    sp[CHARS[i].sp] = pp.sp === 0 && (pp.air > 1.5 || pp.ghost > 0 || race().cpus.every(c => c.stun > 0) || pp.d - d0 >= 15);
+  }
+  assert(Object.values(sp).length === 4 && Object.values(sp).every(Boolean), 'all 4 specials work: ' + JSON.stringify(sp));
+  save.char = 0;
   // Upgrades cost cash and cap at max.
   save.cash = 1e6; const c0 = cost(0);
   assert(Meta.upgrade('speed') && save.lv.speed === 1 && save.cash === 1e6 - c0, 'upgrade charges');
