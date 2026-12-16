@@ -30,6 +30,10 @@
   }
   assert(Object.values(sp).length === 4 && Object.values(sp).every(Boolean), 'all 4 specials work: ' + JSON.stringify(sp));
   save.char = 0;
+  // Lightning: a bolt that lands on you zaps you.
+  const LI = LEVELS.findIndex(l => l.bolts); start(LI); run(3.5); const z = race().p;
+  race().nb = 99; race().bolts.push({ d: z.d + z.v * .3, x: z.x, t: .3 }); run(.4);
+  assert(z.wipe > 0, 'zapped by lightning');
   // Upgrades cost cash and cap at max.
   save.cash = 1e6; const c0 = cost(0);
   assert(Meta.upgrade('speed') && save.lv.speed === 1 && save.cash === 1e6 - c0, 'upgrade charges');

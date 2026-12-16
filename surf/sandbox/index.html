@@ -66,7 +66,7 @@ button:disabled{opacity:.45;cursor:default}
     <div class="row"><span class="cash" id="mcash">$0</span><span class="row"><button id="muteBtn">Sound: on</button><button id="shopBtn">Board shop</button></span></div>
     <div class="card"><h2>Pick your surfer</h2><div class="chars" id="chars" style="margin-top:10px"></div><p class="hint" id="charInfo" style="text-align:left;margin:10px 0 0"></p></div>
     <div class="card"><h2>Races</h2><div class="lvls" id="lvls" style="margin-top:10px"></div></div>
-    <p class="hint">Drag to steer. Hit a white wave lip to jump, then tap TRICK (or swipe up / space) for spins. Land each trick before you touch the water, or you wipe out. Grab ? boxes for a Punch, Shield or Turbo and tap ITEM (or E) to use it. When the purple SPECIAL button fills up, tap it (or Q) for your surfer's own ability. M turns sound off. Dodge rocks, logs, jellyfish, sharks and fireballs. Later races take you onto ice, lava, fire and space.</p>
+    <p class="hint">Drag to steer. Hit a white wave lip to jump, then tap TRICK (or swipe up / space) for spins. Land each trick before you touch the water, or you wipe out. Grab ? boxes for a Punch, Shield or Turbo and tap ITEM (or E) to use it. When the purple SPECIAL button fills up, tap it (or Q) for your surfer's own ability. M turns sound off. Dodge rocks, logs, jellyfish, sharks and fireballs. Later races take you onto ice, lava, fire, a lightning storm and space. On the lightning level, get out of the yellow circles before the bolt hits.</p>
   </div>
 </section>
 
@@ -105,6 +105,7 @@ const THEMES = {
   ice:   { curl: '#ffffff', sea: ['#d6f3ff', '#4f9fd0'], line: '#ffffff90', buoy: ['#fff', '#2f6fd6'], rock: ['#bfe6f7', '#ffffff'], log: ['#9fd8f0', '#e8fbff'], fin: '#111820', foam: '#ffffffb0', part: { c: '#fff', v: 60, r: 2.5 } },
   lava:  { curl: '#ffe060', sea: ['#ff8a00', '#7a1000'], line: '#ffd00070', buoy: ['#222', '#ffb000'], rock: ['#141418', '#34343e'], log: ['#2a2a30', '#ff6a00'], fin: '#2a0d05', foam: '#ffe06080', part: { c: '#ffd23a', v: -25, r: 3.5 } },
   fire:  { curl: '#fff6c0', sea: ['#ffd84a', '#e3300a'], line: '#fff3a080', buoy: ['#3a0d00', '#fff'], rock: ['#3a1a10', '#6a3020'], log: ['#2b1408', '#ff3d00'], fin: '#c21500', foam: '#ffffff80', part: { c: '#fff1a0', v: -90, r: 2 } },
+  storm: { curl: '#d6e6ff', sea: ['#34476b', '#060b18'], line: '#8fbaff60', buoy: ['#ffe600', '#222'], rock: ['#2b2f3a', '#4a5162'], log: ['#20242c', '#ffe600'], fin: '#9fd0ff', foam: '#bcd8ff70', part: { c: '#bcd8ff', v: 700, r: 1, rain: 1 } },
   space: { curl: '#c9b6ff', sea: ['#1c0b45', '#04010f'], line: '#9b7bff40', buoy: ['#7df9ff', '#ff5bd1'], rock: ['#6b5a7a', '#a493b8'], log: ['#3a2d5c', '#7df9ff'], fin: '#7df9ff', foam: '#b18cff60', part: { c: '#ffffff', v: 0, r: 1.6 } },
 };
 const MAX_LV = 10;
@@ -141,8 +142,9 @@ const LEVELS = [
   { name: 'Frozen Glacier', len: 950, cpu: 23.5, bad: .65, kinds: ['rock', 'log', 'shark'], th: 'ice' },
   { name: 'Lava Flow',      len: 1000, cpu: 24, bad: .65, kinds: ['rock', 'fireball', 'shark'], th: 'lava' },
   { name: 'Fire Canyon',    len: 1000, cpu: 24.5, bad: .7, kinds: ['rock', 'fireball', 'log'], th: 'fire' },
-  { name: 'Galaxy Wave',    len: 1100, cpu: 25, bad: .7, kinds: ['rock', 'fireball', 'jelly', 'shark'], th: 'space' },
-  { name: 'Tsunami',        len: 1000, boss: true, bad: .5, kinds: ['rock', 'shark', 'log', 'jelly'] },
+  { name: 'Lightning Storm', len: 1050, cpu: 25, bad: .6, kinds: ['rock', 'log', 'shark', 'jelly'], th: 'storm', bolts: 1 },
+  { name: 'Galaxy Wave',    len: 1100, cpu: 25.5, bad: .7, kinds: ['rock', 'fireball', 'jelly', 'shark'], th: 'space' },
+  { name: 'Tsunami',        len: 1000, boss: true, bad: .5, kinds: ['rock', 'shark', 'log', 'jelly'], th: 'storm' },
 ];
 
 const SANDBOX = document.documentElement.dataset.mode === 'sandbox';   // test build: all open, big bank
@@ -189,7 +191,7 @@ function makeRace(li) {
     li, L, ch, objs, t: -3, over: false, place: 0, tricks: 0, cash: 0, pops: [],
     p: { d: 0, x: 0, tx: 0, v: 0, z: 0, air: 0, airT: 0, spin: 0, trick: 0, n: 0, hit: 0, wipe: 0, next: 0, fin: 0, item: '', shield: 0, sp: 0, ghost: 0 },
     cpus: L.boss ? [] : others.map((ci, k) => ({ ci, d: 0, x: (k - 1) * 5, v: 0, skill: .9 + k * .07 + r() * .05, surge: 0, fin: 0, stun: 0, cd: 2 })),
-    wave: L.boss ? -70 : null,
+    wave: L.boss ? -70 : null, bolts: [], nb: 2, flash: 0,
   };
 }
 
@@ -254,8 +256,29 @@ function step() {
   }
   // tsunami
   if (R.wave !== null) {
-    R.wave += (15.5 + R.t * .11) * DT;
+    R.wave += (16.5 + R.t * .13) * DT;
     if (R.wave >= p.d) return finish(0);
+  }
+  // lightning: a target glows on the water, then the bolt strikes it. On the boss it only hits the tsunami.
+  if (R.L.bolts || R.L.boss) {
+    if ((R.nb -= DT) <= 0) {
+      R.nb = R.L.boss ? .8 + Math.random() : 1.1 + Math.random() * 1.4;
+      const aim = Math.random() < .45;
+      R.bolts.push(R.L.boss ? { d: R.wave - 3, x: (Math.random() * 2 - 1) * HALF, t: .15 }
+        : { d: p.d + 14 + Math.random() * 22, x: aim ? p.x : (Math.random() * 2 - 1) * (HALF - 1), t: 1.1 });
+    }
+    for (const b of R.bolts) {
+      if (b.t > 0 && (b.t -= DT) <= 0) {
+        b.f = .35; R.flash = .25; sfx('thunder');
+        if (R.L.boss) continue;
+        R.cpus.forEach(c => { if (Math.abs(c.d - b.d) < 2.5 && Math.abs(c.x - b.x) < 2.5) c.stun = 1.5; });
+        if (Math.abs(p.d - b.d) < 2.5 && Math.abs(p.x - b.x) < 2.5 && p.ghost <= 0) {
+          if (p.shield) { p.shield = 0; pop('Blocked!', '#7df9ff'); } else { p.wipe = 1.2; pop('ZAPPED!', '#ffe600'); }
+        }
+      } else if (b.t <= 0) b.f -= DT;
+    }
+    R.bolts = R.bolts.filter(b => b.t > 0 || b.f > 0);
+    R.flash = Math.max(0, R.flash - DT);
   }
   if (p.d >= R.L.len) finish(1 + R.cpus.filter(c => c.fin).length);
   R.pops = R.pops.filter(o => (o.t -= DT) > 0);
@@ -347,6 +370,7 @@ const SFX = {
   beep: () => tone(440, 440, .15, 'square', .1),
   go: () => tone(880, 880, .4, 'square', .1),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .25, 'square', .09, i * .12)),
+  thunder: () => { noise(5000, 900, .2, .5); noise(400, 40, 1.6, .8, .05); },
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, f * .98, .3, 'triangle', .2, i * .18)),
 };
 function sfx(k) { if (AC && !save.mute) SFX[k](); }
@@ -420,6 +444,7 @@ function drawSurfer(ctx, x, y, s, ch, tier, ang, z, spin) {
   ctx.restore();
 }
 
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function wake(x, y, s, a) {   // V of white water behind a moving surfer
   if (a <= 0) return;
   g.strokeStyle = `rgba(255,255,255,${Math.min(.7, a)})`; g.lineWidth = s * .25; g.lineCap = 'round';
@@ -427,6 +452,8 @@ function wake(x, y, s, a) {   // V of white water behind a moving surfer
 }
 function draw() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const gap = R && R.wave !== null ? R.p.d - R.wave : 99;
+  if (gap < 30 && !REDUCED) g.translate((Math.random() - .5) * (30 - gap) * .3, (Math.random() - .5) * (30 - gap) * .3);
   if (!R) { g.fillStyle = '#0b6f8f'; g.fillRect(0, 0, W, H); return; }
   const p = R.p, PY = H * .68;
   const sx = x => W / 2 + x * S, sy = d => PY - (d - p.d) * S;
@@ -435,11 +462,13 @@ function draw() {
   const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, th.sea[0]); grd.addColorStop(1, th.sea[1]);
   g.fillStyle = grd; g.fillRect(0, 0, W, H);
   if (th.part) {   // stateless particles: position from index, time and distance travelled
-    g.fillStyle = th.part.c;
-    for (let i = 0; i < 50; i++) {
+    g.fillStyle = th.part.c; g.strokeStyle = th.part.c; g.lineWidth = 1.2;
+    for (let i = 0; i < (th.part.rain ? 120 : 50); i++) {
       const hx = (Math.sin(i * 91.7) + 1) / 2, hy = (Math.sin(i * 37.3) + 1) / 2;
       const y = ((hy * H + R.t * th.part.v + p.d * S * (th.part.v ? 1 : .3)) % H + H) % H;
-      g.globalAlpha = .4 + .6 * ((i * 7) % 10) / 10; g.beginPath(); g.arc(hx * W + Math.sin(R.t + i) * 6, y, th.part.r * (1 + i % 3 * .4), 0, 7); g.fill();
+      g.globalAlpha = .4 + .6 * ((i * 7) % 10) / 10; g.beginPath();
+      if (th.part.rain) { g.globalAlpha *= .5; g.moveTo(hx * W, y); g.lineTo(hx * W - 6, y + 22); g.stroke(); continue; }
+      g.arc(hx * W + Math.sin(R.t + i) * 6, y, th.part.r * (1 + i % 3 * .4), 0, 7); g.fill();
     }
     g.globalAlpha = 1;
   }
@@ -463,12 +492,32 @@ function draw() {
     g.strokeStyle = '#ffffff70'; g.lineWidth = 2;
     for (let i = 0; i < 14; i++) { const x = (i * 131) % W, y = ((R.t * 1400 + i * 211) % (H + 200)) - 100; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 90); g.stroke(); }
   }
-  g.strokeStyle = th.line; g.lineWidth = 3;
-  for (let d = Math.floor((p.d - H / S) / 6) * 6; d < p.d + H / S; d += 6) {
-    const y = sy(d); g.beginPath();
-    for (let x = 0; x <= W; x += 16) g.lineTo(x, y + Math.sin(x * .03 + d) * 5);
+  const hash = n => { const v = Math.sin(n) * 43758.5453; return v - Math.floor(v); };
+  for (let d = Math.floor((p.d - H / S) / 7) * 7; d < p.d + H / S + 7; d += 7) {
+    const y = sy(d), crest = x => y + Math.sin(x * .012 + d * .7 + R.t * .8) * 10 + Math.sin(x * .031 + d) * 4;
+    // swell: shadowed back of the wave behind each crest
+    const sg = g.createLinearGradient(0, y - 4, 0, y + S * 4); sg.addColorStop(0, '#00000038'); sg.addColorStop(1, '#0000');
+    g.fillStyle = sg; g.beginPath(); g.moveTo(0, crest(0));
+    for (let x = 0; x <= W + 16; x += 16) g.lineTo(x, crest(x));
+    g.lineTo(W, y + S * 4); g.lineTo(0, y + S * 4); g.fill();
+    // lit face in front of the crest
+    const lg = g.createLinearGradient(0, y - S * 2.5, 0, y); lg.addColorStop(0, '#ffffff00'); lg.addColorStop(1, '#ffffff1c');
+    g.fillStyle = lg; g.beginPath(); g.moveTo(0, crest(0));
+    for (let x = 0; x <= W + 16; x += 16) g.lineTo(x, crest(x));
+    g.lineTo(W, y - S * 2.5); g.lineTo(0, y - S * 2.5); g.fill();
+    g.strokeStyle = th.line; g.lineWidth = 2.5; g.beginPath();
+    for (let x = 0; x <= W + 16; x += 16) g.lineTo(x, crest(x));
     g.stroke();
+    g.fillStyle = th.foam;   // foam streaks riding the crest
+    for (let k = 0; k < 7; k++) { const fx = hash(d * 12.9 + k * 78.2) * W; g.beginPath(); g.ellipse(fx, crest(fx) + 2, 8 + hash(d + k) * 18, 2.2, 0, 0, 7); g.fill(); }
   }
+  g.fillStyle = '#fff';   // sun glints that twinkle on the surface
+  for (let i = 0; i < 70; i++) {
+    const a = Math.sin(R.t * 2.5 + i * 1.7); if (a < .6) continue;
+    g.globalAlpha = (a - .6) * 2.2; g.beginPath();
+    g.ellipse(hash(i * 3.1) * W, ((hash(i * 7.7) * H + p.d * S) % H), 1 + hash(i) * 2.5, .8, 0, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
   // track edges: buoy lines
   for (let d = Math.floor((p.d - H / S) / 5) * 5; d < p.d + H / S; d += 5) for (const e of [-HALF, HALF]) {
     g.fillStyle = th.buoy[(d / 5) % 2 ? 0 : 1]; g.beginPath(); g.arc(sx(e), sy(d), S * .35, 0, 7); g.fill();
@@ -527,17 +576,45 @@ function draw() {
   if (!blink) drawSurfer(g, sx(p.x), PY, S * 1.15, R.ch, tierP, (p.tx - p.x) * .05, p.z, p.spin);
   g.globalAlpha = 1;
   if (p.shield) { g.strokeStyle = '#7df9ffc0'; g.lineWidth = 4; g.beginPath(); g.arc(sx(p.x), PY - p.z * 18, S * 1.8, 0, 7); g.stroke(); }
-  // tsunami
+  // tsunami: a towering wall of water with a curling white lip, spray and mist
   if (R.wave !== null) {
-    const wy = sy(R.wave);
-    if (wy < H + 80) {
-      const wg = g.createLinearGradient(0, wy, 0, H); wg.addColorStop(0, '#0a3d62'); wg.addColorStop(1, '#021a2b');
+    const wy = Math.min(sy(R.wave) - 220, H - 120), lip = x => wy + Math.sin(x * .04 + R.t * 5) * 9 + Math.sin(x * .013 - R.t * 2) * 14;
+    {
+      const mg = g.createLinearGradient(0, wy - 140, 0, wy); mg.addColorStop(0, '#ffffff00'); mg.addColorStop(1, '#ffffff80');
+      g.fillStyle = mg; g.fillRect(0, wy - 140, W, 140);   // mist thrown ahead
+      const wg = g.createLinearGradient(0, wy, 0, Math.max(wy + 1, H));
+      wg.addColorStop(0, '#5fd3d0'); wg.addColorStop(.12, '#137a8a'); wg.addColorStop(.5, '#063a52'); wg.addColorStop(1, '#010d18');
       g.fillStyle = wg; g.beginPath(); g.moveTo(0, H);
-      for (let x = 0; x <= W; x += 12) g.lineTo(x, wy + Math.sin(x * .05 + R.t * 6) * 8);
+      for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, lip(x));
       g.lineTo(W, H); g.fill();
-      g.fillStyle = '#fff'; for (let x = 0; x <= W; x += 18) { g.beginPath(); g.arc(x, wy + Math.sin(x * .05 + R.t * 6) * 8, 8 + Math.sin(x + R.t * 9) * 3, 0, 7); g.fill(); }
+      g.strokeStyle = '#ffffff22'; g.lineWidth = 2;   // water pouring down the face
+      for (let i = 0; i < 26; i++) { const x = hash(i * 5.3) * W, y = lip(x) + ((R.t * 260 + i * 53) % Math.max(60, H - wy)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 4, y + 50); g.stroke(); }
+      g.fillStyle = '#e9fbff';   // curling lip
+      for (let x = -10; x <= W + 10; x += 14) { g.beginPath(); g.arc(x, lip(x) + 4, 13 + Math.sin(x * .7 + R.t * 9) * 5, 0, 7); g.fill(); }
+      g.fillStyle = '#ffffff';
+      for (let i = 0; i < 60; i++) {   // spray
+        const k = (R.t * 1.3 + i / 60) % 1, x = hash(i * 9.1) * W;
+        g.globalAlpha = 1 - k; g.beginPath(); g.arc(x + Math.sin(i) * 20 * k, lip(x) - k * 90, 2 + hash(i) * 3, 0, 7); g.fill();
+      }
+      g.globalAlpha = 1; g.fillStyle = '#2b1d12';   // tumbling debris
+      for (let i = 0; i < 6; i++) { const x = (hash(i * 4.4) * W + R.t * 30 * (i % 2 ? 1 : -1)) % W; g.save(); g.translate(x, lip(x) + 30 + i * 12); g.rotate(R.t * (2 + i)); g.fillRect(-10, -3, 20, 6); g.restore(); }
     }
+    if (gap < 40) { g.fillStyle = `rgba(255,40,40,${(40 - gap) / 40 * (.25 + .15 * Math.sin(R.t * 10))})`; g.fillRect(0, 0, W, H); }   // danger glow
   }
+  // lightning: warning ring, then a jagged bolt from the sky and a white flash
+  for (const b of R.bolts) {
+    const x = sx(b.x), y = sy(b.d);
+    if (b.t > 0) { g.strokeStyle = `rgba(255,230,0,${.5 + .5 * Math.sin(R.t * 30)})`; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 2.5 * S * (1 - b.t * .3), 0, 7); g.stroke(); continue; }
+    g.save(); g.shadowColor = '#9fd0ff'; g.shadowBlur = 25; g.strokeStyle = '#fff'; g.lineWidth = 4;
+    g.beginPath(); let bx = x + (hash(b.d) - .5) * 160, by = -20; g.moveTo(bx, by);
+    while (by < y) { by = Math.min(y, by + 30 + Math.random() * 30); bx += (x - bx) * .25 + (Math.random() - .5) * 50; g.lineTo(by >= y ? x : bx, by); if (Math.random() < .25) { g.lineTo(bx + (Math.random() - .5) * 80, by + 40); g.moveTo(bx, by); } }
+    g.stroke(); g.restore();
+    g.fillStyle = '#fff8'; g.beginPath(); g.arc(x, y, S * 2.5 * (1 + (.35 - b.f) * 3), 0, 7); g.fill();
+  }
+  if (R.flash > 0) { g.fillStyle = `rgba(230,240,255,${R.flash * 2})`; g.fillRect(0, 0, W, H); }
+  // vignette: darker edges like a real camera
+  const vg = g.createRadialGradient(W / 2, H * .55, H * .3, W / 2, H * .55, H * .85); vg.addColorStop(0, '#0000'); vg.addColorStop(1, '#0007');
+  g.fillStyle = vg; g.fillRect(-20, -20, W + 40, H + 40);
   // popups
   g.textAlign = 'center'; g.font = '26px "Lilita One",sans-serif';
   for (const o of R.pops) { g.fillStyle = o.c; g.globalAlpha = Math.min(1, o.t * 2); g.fillText(o.s, sx(o.x), PY - 60 - (1 - o.t) * 50); }
