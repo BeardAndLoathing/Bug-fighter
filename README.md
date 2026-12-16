@@ -3,7 +3,7 @@
 ## Browser demo (`web/index.html`)
 A single-file HTML5 port of this prototype that runs on any phone or desktop browser, with no install.
 It started as a port of the C# code (same 60 Hz fixed-step fight simulation, FSM, CPU AI and gesture recognizer) and is now
-ahead of it: 15 bugs and the new input types below exist only in the browser version. Open `web/index.html` in a browser.
+ahead of it: 19 bugs and the new input types below exist only in the browser version. Open `web/index.html` in a browser.
 - Special-move inputs (swipe zone), 21 in total:
   - Traced shapes: quarter circles, half circle, circle, X, T, V, Z, star, uppercut motion (forward, down, down-forward),
     back-forward, down-up, zigzag, spiral, triangle and square. Closed shapes can start anywhere and go either direction.
@@ -11,6 +11,12 @@ ahead of it: 15 bugs and the new input types below exist only in the browser ver
   - Tap sequences: rapid taps (4 fast), drumroll (left, right, left, right halves) and tap, tap, hold.
 - New fighters: Grasshopper (kicks), Pill Bug (charge moves, armored rolls), Hornet (rushdown with poison), Firefly
   (light-based zoner with slows) and Scorpion (grappler with a tail spear and a circle-motion command grab).
+  Then Ladybug (armored counter-puncher, X-shape super), Butterfly (slowing dust zoner), Wasp (fragile, poison and a
+  paralyzing grab) and Dragonfly (fastest flier, quick shots and dives). Ladybug and Butterfly are free; Wasp unlocks at
+  30 trophies and Dragonfly at 56.
+- Balance (browser only): health and power are tuned with a CPU-vs-CPU simulator, so every bug wins about 40-60% of its
+  matches at CPU levels 0, 2 and 4. Run `BF_SHOW=1 node tests/run.mjs tests/balance.js` to get each bug's win rate and the
+  lopsided matchups; keep a run under a minute (`BAL_N`, 30 matches per pairing) or the runner never gets the result.
 - Punch/kick cooldown (browser only): every punch or kick puts all four buttons on a shared cooldown that grows with
   the venom meter, from 0.2 s when empty to 3.5 s when full, so a full meter pushes you toward the swipe specials.
   Specials and supers ignore it, and a weak-to-strong combo cancel still works. Tune it with `NORMAL_CD_*`.

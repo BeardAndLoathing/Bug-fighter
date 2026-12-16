@@ -424,47 +424,51 @@ const FORMS = {
   'Hornet': { body: [0.2, 0.12, 0.08], accent: [0.85, 0.5, 0.05], glow: [1, 0.3, 0.05], scale: 1.02, torso: [0.42, 0.5], abd: [0.56, 0.34], abdHang: -45, stripes: true, stinger: true, abdColor: [1, 0.72, 0.05], head: [0.3, 0.27], headColor: [0.95, 0.65, 0.1], eyes: 'compound', eye: 0.08, eyeColor: [0.45, 0.08, 0.05], antenna: 0.24, mandible: 0.16, wings: 'bee', limb: [0.3, 0.16, 0.06] },
   'Firefly': { body: [0.18, 0.16, 0.14], accent: [0.95, 0.45, 0.1], glow: [1, 0.95, 0.4], torso: [0.38, 0.5], abd: [0.52, 0.32], abdHang: -40, abdColor: [1, 0.92, 0.45], abdGlow: [1, 0.95, 0.35], head: [0.26, 0.22], headColor: [0.95, 0.42, 0.12], antenna: 0.4, mandible: 0.06, wings: 'shell', shellColor: [0.15, 0.14, 0.12] },
   'Scorpion': { body: [0.6, 0.36, 0.12], accent: [0.28, 0.12, 0.04], glow: [1, 0.25, 0.05], scale: 1.08, torso: [0.5, 0.6], abd: null, tail: true, stingColor: [0.15, 0.05, 0.03], head: [0.3, 0.24], eyes: 'spider', antenna: 0, mandible: 0.1, hand: 'claw', armW: 0.1, upper: 0.28, fore: 0.3, legW: 0.08, spikes: 3 },
+  'Dragonfly': { body: [0.1, 0.6, 0.78], accent: [0.04, 0.22, 0.36], glow: [0.3, 0.9, 1], scale: 1.04, torso: [0.34, 0.5], abd: [0.8, 0.13], abdHang: -72, head: [0.3, 0.28], eyes: 'compound', eye: 0.12, eyeColor: [0.1, 0.75, 0.55], antenna: 0.06, mandible: 0.06, wings: 'dragon', wingColor: [0.85, 0.95, 1], legW: 0.06, armW: 0.055 },
+  'Butterfly': { body: [0.24, 0.18, 0.22], accent: [0.1, 0.06, 0.1], glow: [1, 0.6, 0.9], torso: [0.3, 0.5], abd: [0.48, 0.2], abdHang: -55, head: [0.26, 0.24], eyes: 'compound', eye: 0.07, eyeColor: [0.25, 0.18, 0.35], antenna: 0.52, mandible: 0, wings: 'butterfly', wingColor: [1, 0.55, 0.1], wingSpot: [0.12, 0.08, 0.1], legW: 0.05, armW: 0.05 },
+  'Wasp': { body: [0.12, 0.1, 0.08], accent: [1, 0.85, 0.05], glow: [1, 0.9, 0.1], scale: 0.98, torso: [0.36, 0.46], abd: [0.58, 0.3], abdHang: -50, stripes: true, stinger: true, abdColor: [1, 0.86, 0.05], head: [0.28, 0.25], headColor: [1, 0.85, 0.1], eyes: 'compound', eye: 0.075, eyeColor: [0.15, 0.1, 0.05], antenna: 0.3, mandible: 0.14, wings: 'bee', limb: [1, 0.8, 0.1] },
+  'Ladybug': { body: [0.1, 0.08, 0.08], accent: [0.05, 0.04, 0.04], limb: [0.12, 0.1, 0.1], headColor: [0.12, 0.1, 0.1], glow: [1, 0.3, 0.2], scale: 0.96, torso: [0.6, 0.58], abd: [0.42, 0.34], abdHang: -30, head: [0.24, 0.2], antenna: 0.16, mandible: 0.05, wings: 'shell', shellColor: [0.92, 0.12, 0.08], spots: true, legW: 0.07, armW: 0.07 },
   'Mantis': { body: [0.36, 0.88, 0.2], accent: [0.1, 0.42, 0.06], glow: [0.9, 1, 0.2], scale: 1.12, legLen: 0.82, torso: [0.28, 0.58], abd: [0.64, 0.22], abdHang: -55, headShape: 'tri', head: [0.28, 0.26], eyes: 'compound', eye: 0.07, eyeColor: [1, 0.85, 0.1], antenna: 0.3, mandible: 0.06, hand: 'scythe', upper: 0.3, fore: 0.36, wings: 'mantis', legW: 0.06, armW: 0.06 },
 };
 
 const ROSTER = [
-  Bug('Ant', 'Balanced rushdown', 1, 0, 1, b => {
-    b.maxHealth = 100; b.walkSpeed = 2.4; b.range = 1.25;
+  Bug('Ant', 'Balanced rushdown', 1.05, 0, 1, b => {
+    b.maxHealth = 110; b.walkSpeed = 2.4; b.range = 1.25;
     Look(b, [0.55, 0.2, 0.15], [0.3, 0.1, 0.08], 3, 0.45, 0.4, 3);
     b.SA = Special('Mandible Rush', G.QF, m => { m.lunge = 6; Frames(m, 8, 6, 18); });
     b.SB = Special('Acid Spit', G.Vee, m => { m.damage = 8; Shot(m, 6, 0.3, 90, [0.7, 1, 0.3, 1]); });
     b.SU = Super('Colony Swarm', G.Mash, m => { m.lunge = 5; Frames(m, 10, 8, 30); }); // starter fighter: easiest super input
   }),
   Bug('Roach', 'Fast and hard to kill', 0.85, -1, 1, b => {
-    b.maxHealth = 115; b.walkSpeed = 3; b.range = 1.2;
+    b.maxHealth = 100; b.walkSpeed = 3; b.range = 1.2;
     Look(b, [0.45, 0.28, 0.14], [0.25, 0.15, 0.08], 3, 0.5, 0.34, 3);
     b.SA = Special('Skitter Strike', G.BackFwd, m => { m.damage = 9; m.lunge = 9; Frames(m, 6, 5, 16); });
     b.SB = Special('Hard Shell', G.Circle, m => { m.armored = true; m.knockdown = true; m.lunge = 2.5; Frames(m, 14, 5, 22); });
     b.SU = Super('Unkillable', G.Zed, m => { m.damage = 26; m.armored = true; m.lunge = 4; });
   }),
-  Bug('Beetle', 'Slow, armored heavy hitter', 1.3, 2, 1.05, b => {
-    b.maxHealth = 130; b.walkSpeed = 1.7; b.range = 1.3; b.horn = 0.5;
+  Bug('Beetle', 'Slow, armored heavy hitter', 1.15, 2, 1.05, b => {
+    b.maxHealth = 100; b.walkSpeed = 1.7; b.range = 1.3; b.horn = 0.5;
     Look(b, [0.15, 0.25, 0.4], [0.08, 0.12, 0.2], 3, 0.6, 0.55, 3);
     b.SA = Special('Horn Toss', G.DP, m => { m.damage = 16; m.knockdown = true; m.knockback = 6; Frames(m, 12, 4, 24); });
     b.SB = Special('Shell Charge', G.Charge, m => { m.damage = 14; m.armored = true; m.lunge = 5; Frames(m, 12, 8, 24); });
     b.SU = Super('Goliath Slam', G.Star, m => { m.damage = 36; m.armored = true; m.guardDamage = 100; Frames(m, 20, 6, 34); });
   }),
-  Bug('Bee', 'Keeps away with stingers', 0.9, 0, 1.15, b => {
-    b.maxHealth = 85; b.walkSpeed = 2.6; b.range = 1.6; b.wings = true;
+  Bug('Bee', 'Keeps away with stingers', 1, 0, 1.15, b => {
+    b.maxHealth = 105; b.walkSpeed = 2.6; b.range = 1.6; b.wings = true;
     Look(b, [0.95, 0.75, 0.1], [0.15, 0.12, 0.1], 3, 0.42, 0.4, 3);
     b.SA = Special('Stinger Shot', G.QF, m => { m.damage = 9; m.poisonFrames = 120; Shot(m, 8, 0.25, 80, [1, 0.9, 0.3, 1]); });
     b.SB = Special('Dive Bomb', G.Vee, m => { m.lunge = 7; Frames(m, 9, 6, 20); });
     b.SU = Super('Hive Fury', G.Spiral, m => { m.damage = 28; m.poisonFrames = 240; m.poisonDmg = 2; Shot(m, 7, 0.8, 120, [1, 0.8, 0.1, 1]); });
   }),
-  Bug('Fly', 'Fastest, fragile', 0.75, -2, 0.95, b => {
-    b.maxHealth = 75; b.walkSpeed = 3.4; b.range = 1.15; b.wings = true;
+  Bug('Fly', 'Fastest, fragile', 1, -2, 0.95, b => {
+    b.maxHealth = 100; b.walkSpeed = 3.4; b.range = 1.15; b.wings = true;
     Look(b, [0.25, 0.35, 0.3], [0.6, 0.15, 0.15], 2, 0.5, 0.42, 3);
     b.SA = Special('Buzz Blitz', G.Zig, m => { m.damage = 8; m.lunge = 10; Frames(m, 5, 5, 14); });
     b.SB = Special('Gut Spray', G.QB, m => { m.damage = 6; m.slowFrames = 180; Shot(m, 5, 0.4, 90, [0.6, 0.7, 0.3, 1]); });
     b.SU = Super('Maggot Storm', G.Mash, m => { m.damage = 24; m.lunge = 6; Frames(m, 7, 8, 26); });
   }),
-  Bug('Termite', 'Chews through guards', 0.95, 0, 1, b => {
-    b.maxHealth = 95; b.walkSpeed = 2.2; b.range = 1.25;
+  Bug('Termite', 'Chews through guards', 1.05, 0, 1, b => {
+    b.maxHealth = 110; b.walkSpeed = 2.2; b.range = 1.25;
     Look(b, [0.9, 0.82, 0.62], [0.6, 0.4, 0.2], 3, 0.42, 0.38, 3);
     b.SA = Special('Wood Chipper', G.Drum, m => { m.damage = 8; m.chip = 5; m.guardDamage = 60; Frames(m, 9, 8, 20); });
     b.SB = Special('Soldier Snap', G.QF, m => { m.damage = 13; m.lunge = 3; });
@@ -478,14 +482,14 @@ const ROSTER = [
     b.SU = Super('Thousand Legs', G.Mash, m => { m.lunge = 5; Box(m, 2.4, 1.2); });
   }),
   Bug('Spider', 'Webs and venom', 1, 0, 1.1, b => {
-    b.maxHealth = 95; b.walkSpeed = 2.5; b.range = 1.4; b.specialClass = true; b.unlockWins = 3;
+    b.maxHealth = 105; b.walkSpeed = 2.5; b.range = 1.4; b.specialClass = true; b.unlockWins = 3;
     Look(b, [0.18, 0.16, 0.2], [0.75, 0.1, 0.1], 2, 0.6, 0.5, 4);
     b.SA = Special('Web Shot', G.QF, m => { m.damage = 5; m.slowFrames = 240; Shot(m, 7, 0.45, 90, [1, 1, 1, 1]); });
     b.SB = Special('Fang Pounce', G.DownUp, m => { m.damage = 11; m.lunge = 8; m.poisonFrames = 180; Frames(m, 9, 6, 20); });
     b.SU = Super('Cocoon', G.Spiral, m => { m.damage = 28; m.slowFrames = 300; });
   }),
   Bug('Stink Bug', 'Gas clouds and a tough shield', 1.05, 1, 1, b => {
-    b.maxHealth = 110; b.walkSpeed = 2; b.range = 1.3; b.unlockWins = 6;
+    b.maxHealth = 100; b.walkSpeed = 2; b.range = 1.3; b.unlockWins = 6;
     Look(b, [0.4, 0.5, 0.25], [0.25, 0.3, 0.15], 2, 0.7, 0.5, 3);
     b.SA = Special('Stink Cloud', G.Circle, m => { m.damage = 6; m.poisonFrames = 300; m.poisonDmg = 2; Shot(m, 2.5, 0.9, 200, [0.6, 0.75, 0.2, 0.7]); });
     b.SB = Special('Shield Bash', G.QF, m => { m.damage = 13; m.armored = true; m.lunge = 4; });
@@ -505,33 +509,61 @@ const ROSTER = [
     b.SB = Special('Leg Flurry', G.Mash, m => { m.kind = 'kick'; m.damage = 12; Box(m, 1.7, 0.8, 0.7); Frames(m, 8, 10, 18); m.meterGain = 14; });
     b.SU = Super('Plague Storm', G.Zig, m => { m.damage = 28; m.lunge = 7; Frames(m, 8, 8, 28); });
   }),
-  Bug('Pill Bug', 'Rolls into an armored ball', 1.1, 1, 0.95, b => {
-    b.maxHealth = 125; b.walkSpeed = 1.8; b.range = 1.15;
+  Bug('Pill Bug', 'Rolls into an armored ball', 1, 1, 0.95, b => {
+    b.maxHealth = 100; b.walkSpeed = 1.8; b.range = 1.15;
     Look(b, [0.45, 0.48, 0.52], [0.25, 0.27, 0.3], 4, 0.4, 0.4, 3);
-    b.SA = Special('Ball Roll', G.Charge, m => { m.damage = 13; m.armored = true; m.lunge = 9; Frames(m, 10, 10, 20); });
+    b.SA = Special('Ball Roll', G.Charge, m => { m.damage = 11; m.armored = true; m.lunge = 9; Frames(m, 10, 10, 20); });
     b.SB = Special('Shell Bounce', G.ChargeUp, m => { m.damage = 12; m.knockdown = true; m.knockback = 5; Box(m, 1.3, 1.2, 1.0); Frames(m, 7, 5, 24); });
     b.SU = Super('Boulder Crash', G.Square, m => { m.damage = 32; m.armored = true; m.lunge = 6; m.guardDamage = 70; Frames(m, 12, 8, 32); });
   }),
-  Bug('Hornet', 'Relentless stinging rushdown', 1.05, -1, 1, b => {
-    b.maxHealth = 90; b.walkSpeed = 3.1; b.range = 1.25; b.wings = true;
+  Bug('Hornet', 'Relentless stinging rushdown', 0.95, -1, 1, b => {
+    b.maxHealth = 80; b.walkSpeed = 2.9; b.range = 1.25; b.wings = true;
     Look(b, [0.9, 0.6, 0.1], [0.15, 0.08, 0.05], 3, 0.42, 0.4, 3);
     b.SA = Special('Stinger Jab', G.Mash, m => { m.damage = 10; m.poisonFrames = 150; Frames(m, 5, 4, 14); });
     b.SB = Special('Dive Sting', G.DP, m => { m.damage = 14; m.knockdown = true; m.lunge = 6; Frames(m, 8, 5, 22); });
     b.SU = Super('Venom Barrage', G.TapHold, m => { m.damage = 30; m.poisonFrames = 300; m.poisonDmg = 2; m.lunge = 5; });
   }),
-  Bug('Firefly', 'Blinding light from range', 0.9, 0, 1.1, b => {
-    b.maxHealth = 85; b.walkSpeed = 2.4; b.range = 1.7; b.wings = true;
+  Bug('Firefly', 'Blinding light from range', 1, 0, 1.1, b => {
+    b.maxHealth = 120; b.walkSpeed = 2.4; b.range = 1.7; b.wings = true;
     Look(b, [0.2, 0.18, 0.16], [0.9, 0.45, 0.1], 3, 0.42, 0.36, 3);
     b.SA = Special('Flash Bolt', G.QF, m => { m.damage = 8; Shot(m, 9, 0.3, 80, [1, 0.95, 0.4, 1]); });
     b.SB = Special('Blinding Flash', G.Triangle, m => { m.damage = 6; m.slowFrames = 200; Box(m, 1.4, 1.3, 0.9); Frames(m, 8, 6, 22); });
     b.SU = Super('Supernova', G.Spiral, m => { m.damage = 30; m.slowFrames = 240; Shot(m, 5, 1.0, 140, [1, 0.9, 0.3, 1]); });
   }),
-  Bug('Scorpion', 'Grappler with a venom tail', 1.25, 1, 1.2, b => {
-    b.maxHealth = 115; b.walkSpeed = 2; b.range = 1.35;
+  Bug('Scorpion', 'Grappler with a venom tail', 1.15, 1, 1.2, b => {
+    b.maxHealth = 95; b.walkSpeed = 2; b.range = 1.35;
     Look(b, [0.55, 0.32, 0.12], [0.3, 0.12, 0.05], 3, 0.45, 0.4, 4);
     b.SA = Special('Tail Spear', G.BackFwd, m => { m.damage = 10; m.poisonFrames = 120; Box(m, 2.8, 0.6, 1.0); Frames(m, 14, 4, 24); });
     b.SB = Special('Pincer Crush', G.Circle, m => { m.damage = 18; m.unblockable = true; m.knockdown = true; Box(m, 1.1, 0.9); Frames(m, 6, 3, 30); });
     b.SU = Super('Death Sting', G.Triangle, m => { m.damage = 34; m.poisonFrames = 300; m.poisonDmg = 2; m.lunge = 4; Frames(m, 14, 6, 32); });
+  }),
+  Bug('Ladybug', 'Lucky shell, steady counter-puncher', 1, 0, 1, b => {
+    b.maxHealth = 105; b.walkSpeed = 2.2; b.range = 1.25;
+    Look(b, [0.85, 0.12, 0.08], [0.1, 0.08, 0.08], 3, 0.48, 0.42, 3);
+    b.SA = Special('Spot Shot', G.QF, m => { m.damage = 8; Shot(m, 7, 0.3, 90, [1, 0.2, 0.15, 1]); });
+    b.SB = Special('Shell Spin', G.Circle, m => { m.damage = 12; m.armored = true; m.lunge = 4; Frames(m, 12, 8, 22); });
+    b.SU = Super('Lucky Seven', G.Cross, m => { m.damage = 30; m.armored = true; m.lunge = 5; Frames(m, 12, 8, 32); });
+  }),
+  Bug('Butterfly', 'Graceful zoner with dizzying dust', 1, 0, 1.15, b => {
+    b.maxHealth = 115; b.walkSpeed = 2.5; b.range = 1.7; b.wings = true;
+    Look(b, [0.95, 0.5, 0.1], [0.2, 0.15, 0.2], 3, 0.38, 0.34, 3);
+    b.SA = Special('Scale Dust', G.Semi, m => { m.damage = 6; m.slowFrames = 200; Shot(m, 4.5, 0.55, 120, [1, 0.7, 0.9, 0.8]); });
+    b.SB = Special('Wing Buffet', G.QB, m => { m.damage = 10; m.knockback = 7; Box(m, 1.8, 1.3); Frames(m, 9, 5, 20); });
+    b.SU = Super('Kaleidoscope', G.Star, m => { m.damage = 28; m.slowFrames = 300; Shot(m, 6, 1.0, 130, [1, 0.6, 0.2, 1]); });
+  }),
+  Bug('Wasp', 'Glass-cannon stinger that paralyzes', 1.05, -1, 1.05, b => {
+    b.maxHealth = 80; b.walkSpeed = 2.9; b.range = 1.3; b.wings = true;
+    Look(b, [1, 0.85, 0.05], [0.12, 0.1, 0.08], 3, 0.4, 0.38, 3);
+    b.SA = Special('Lance Sting', G.DownUp, m => { m.damage = 12; m.lunge = 8; m.poisonFrames = 120; Frames(m, 8, 5, 20); });
+    b.SB = Special('Paralyzing Grab', G.QB, m => { m.damage = 10; m.unblockable = true; m.knockdown = true; m.slowFrames = 180; Box(m, 1.1, 0.9); Frames(m, 8, 3, 28); });
+    b.SU = Super('Nest Ambush', G.Zed, m => { m.damage = 30; m.poisonFrames = 240; m.poisonDmg = 2; m.lunge = 6; });
+  }),
+  Bug('Dragonfly', 'Lightning-fast aerial hunter', 0.95, -2, 1.1, b => {
+    b.maxHealth = 90; b.walkSpeed = 3.3; b.range = 1.5; b.wings = true;
+    Look(b, [0.1, 0.6, 0.78], [0.04, 0.22, 0.36], 3, 0.36, 0.32, 3);
+    b.SA = Special('Wing Cutter', G.QF, m => { m.damage = 7; Shot(m, 11, 0.25, 60, [0.6, 0.95, 1, 1]); });
+    b.SB = Special('Hover Dive', G.DP, m => { m.damage = 13; m.knockdown = true; m.lunge = 8; Frames(m, 7, 5, 22); });
+    b.SU = Super("Hunter's Swoop", G.Circle, m => { m.damage = 28; m.lunge = 9; Frames(m, 6, 8, 28); });
   }),
 ];
 
@@ -1369,14 +1401,17 @@ function drawBug(ctx, f, time, opts) {
     const a = rotDeg * DEG - L, dir = [Math.cos(a), Math.sin(a)];
     ctx.save(); ctx.translate(wingBase[0] + dir[0] * len * 0.5, wingBase[1] + dir[1] * len * 0.5); ctx.rotate(a);
     ctx.beginPath(); ctx.ellipse(0, 0, len * 0.5, wid, 0, 0, Math.PI * 2);
-    ctx.fillStyle = F.wings === 'fly' ? `rgba(200,210,220,${far ? 0.28 : 0.4})` : `rgba(235,240,255,${far ? 0.3 : 0.42})`;
+    ctx.fillStyle = F.wingColor ? rgba(F.wingColor, null, far ? 0.55 : 0.85) : F.wings === 'fly' ? `rgba(200,210,220,${far ? 0.28 : 0.4})` : `rgba(235,240,255,${far ? 0.3 : 0.42})`;
     ctx.fill(); ctx.lineWidth = 0.015; ctx.strokeStyle = 'rgba(40,40,50,0.6)'; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-len * 0.45, 0); ctx.lineTo(len * 0.4, wid * 0.2); ctx.moveTo(-len * 0.1, 0); ctx.lineTo(len * 0.25, -wid * 0.6);
-    ctx.strokeStyle = 'rgba(40,40,50,0.35)'; ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(40,40,50,0.35)'; ctx.stroke();
+    if (F.wingSpot) { ctx.beginPath(); ctx.arc(len * 0.18, 0, wid * 0.32, 0, Math.PI * 2); ctx.fillStyle = rgba(F.wingSpot, null, far ? 0.5 : 0.9); ctx.fill(); }
+    ctx.restore();
   };
-  const flyWings = F.wings === 'bee' || F.wings === 'fly';
-  const wLen = F.wings === 'fly' ? 0.48 : 0.4;
-  if (flyWings) drawWing(118 - P.wing * 40 + flap, wLen, wLen * 0.26, true);
+  const flyWings = F.wings === 'bee' || F.wings === 'fly' || F.wings === 'dragon' || F.wings === 'butterfly';
+  const wLen = { fly: 0.48, dragon: 0.66, butterfly: 0.66 }[F.wings] || 0.4, wWid = wLen * ({ dragon: 0.13, butterfly: 0.36 }[F.wings] || 0.26);
+  if (flyWings) drawWing(118 - P.wing * 40 + flap, wLen, wWid, true);
+  if (F.wings === 'dragon') drawWing(150 - P.wing * 30 + flap, wLen * 0.92, wWid, true); // dragonflies have two pairs
 
   // Arms: far side first, from the lowest pair up.
   const shoulder = (i, near) => at(0.03 + (near ? 0.02 : -0.03), tH * 0.82 - i * (F.segmented ? tH * 0.2 : 0.12));
@@ -1566,6 +1601,10 @@ function drawBug(ctx, f, time, opts) {
     blob(ctx, c[0], c[1], tH * 0.62, F.torso[0] * 0.3, 90 - P.lean + 6, F.shellColor || mix(d.body, [1, 1, 1], 0.12), T);
     const s1 = at(-F.torso[0] * 0.32, tH * 0.92), s2 = at(-F.torso[0] * 0.32, -tH * 0.2);
     ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.strokeStyle = 'rgba(16,10,6,0.4)'; ctx.lineWidth = 0.015; ctx.stroke();
+    if (F.spots) { // ladybug spots
+      ctx.fillStyle = rgba([0.06, 0.04, 0.04], T);
+      [[-0.12, 0.7], [0.1, 0.45], [-0.14, 0.2], [0.08, 0], [-0.08, -0.15]].forEach(([dx, dy]) => { const p = at(-F.torso[0] * 0.32 + dx * F.torso[0], tH * dy); ctx.beginPath(); ctx.arc(p[0], p[1], 0.045, 0, Math.PI * 2); ctx.fill(); });
+    }
   } else if (F.wings === 'mantis' && !opts.silhouette) {
     const c = at(-0.12, tH * 0.2);
     ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate((90 - P.lean + 12) * DEG);
@@ -1573,7 +1612,8 @@ function drawBug(ctx, f, time, opts) {
     ctx.fillStyle = rgba(mix(d.body, [0.9, 1, 0.8], 0.4), T, 0.75); ctx.fill(); ctx.lineWidth = 0.015; ctx.strokeStyle = OUTLINE; ctx.stroke();
     ctx.restore();
   }
-  if (flyWings) drawWing(132 - P.wing * 45 - flap, wLen, wLen * 0.26, false);
+  if (flyWings) drawWing(132 - P.wing * 45 - flap, wLen, wWid, false);
+  if (F.wings === 'dragon') drawWing(165 - P.wing * 35 - flap, wLen * 0.92, wWid, false);
 
   // Antennae (behind the head).
   if (F.antenna > 0) {
@@ -2608,6 +2648,7 @@ const BUG_META = {
   'Ant': ['rare', 0], 'Roach': ['rare', 0], 'Fly': ['rare', 0], 'Bee': ['super', 0], 'Beetle': ['super', 0], 'Termite': ['super', 0],
   'Millipede': ['epic', 0], 'Spider': ['epic', 24], 'Stink Bug': ['mythic', 48], 'Mantis': ['legendary', 80],
   'Grasshopper': ['rare', 0], 'Pill Bug': ['super', 0], 'Hornet': ['epic', 36], 'Firefly': ['mythic', 64], 'Scorpion': ['legendary', 110],
+  'Ladybug': ['rare', 0], 'Butterfly': ['super', 0], 'Wasp': ['epic', 30], 'Dragonfly': ['mythic', 56],
 };
 const MAX_LV = 7, POWER_STEP = 0.06, BOX_WINS = 3, TUTORIAL_REWARD = 50;
 // Boss fight rewards: a base, plus a share for the damage dealt, plus a bonus (and a Bug Box) for beating it.

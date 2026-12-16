@@ -13,7 +13,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = join(here, '..', 'web', 'index.html');
-const BASE_PORT = 9333, TIMEOUT_MS = 120000;
+const BASE_PORT = 9333, TIMEOUT_MS = +process.env.BF_TIMEOUT * 1000 || 120000;
 let runIndex = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -88,6 +88,7 @@ for (const f of files) {
     console.log(`FAIL ${basename(f)}: ${r.fail}`);
     for (const e of r.errors) console.log(`  page error: ${e}`);
   } else console.log(`PASS ${basename(f)}`);
+  if (process.env.BF_SHOW) console.log(JSON.stringify(r.value, null, 1));
 }
 console.log(`${files.length - failed}/${files.length} passed`);
 process.exit(failed ? 1 : 0);
